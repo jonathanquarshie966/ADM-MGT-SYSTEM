@@ -35,6 +35,7 @@ import type {
   AuditPage,
   AuthResult,
   BulkAptitudeInput,
+  CreatePanelUserInput,
   DailyProgress,
   DashboardStats,
   ErrorResponse,
@@ -50,6 +51,7 @@ import type {
   LoginInput,
   MeritBucket,
   MeritEntry,
+  PanelUser,
   ProgrammeCount,
   ReportSummary,
   Schedule,
@@ -64,6 +66,7 @@ import type {
   SmsTemplateUpdate,
   StatusUpdate,
   SuccessResponse,
+  UpdatePanelUserInput,
   UserProfile
 } from './api.schemas';
 
@@ -2480,6 +2483,297 @@ export function useGetScoreLockStatus<TData = Awaited<ReturnType<typeof getScore
 
 
 
+
+export const getListPanelUsersUrl = () => {
+
+
+
+
+  return `/api/users`
+}
+
+/**
+ * @summary List all staff/panel users (admin only)
+ */
+export const listPanelUsers = async ( options?: RequestInit): Promise<PanelUser[]> => {
+
+  return customFetch<PanelUser[]>(getListPanelUsersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPanelUsersQueryKey = () => {
+    return [
+    `/api/users`
+    ] as const;
+    }
+
+
+export const getListPanelUsersQueryOptions = <TData = Awaited<ReturnType<typeof listPanelUsers>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPanelUsers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPanelUsersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPanelUsers>>> = ({ signal }) => listPanelUsers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPanelUsers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPanelUsersQueryResult = NonNullable<Awaited<ReturnType<typeof listPanelUsers>>>
+export type ListPanelUsersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all staff/panel users (admin only)
+ */
+
+export function useListPanelUsers<TData = Awaited<ReturnType<typeof listPanelUsers>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPanelUsers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPanelUsersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreatePanelUserUrl = () => {
+
+
+
+
+  return `/api/users`
+}
+
+/**
+ * @summary Create a new panel/staff user (admin only)
+ */
+export const createPanelUser = async (createPanelUserInput: CreatePanelUserInput, options?: RequestInit): Promise<PanelUser> => {
+
+  return customFetch<PanelUser>(getCreatePanelUserUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createPanelUserInput)
+  }
+);}
+
+
+
+
+
+export const getCreatePanelUserMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPanelUser>>, TError,{data: BodyType<CreatePanelUserInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPanelUser>>, TError,{data: BodyType<CreatePanelUserInput>}, TContext> => {
+
+const mutationKey = ['createPanelUser'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPanelUser>>, {data: BodyType<CreatePanelUserInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPanelUser(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePanelUserMutationResult = NonNullable<Awaited<ReturnType<typeof createPanelUser>>>
+    export type CreatePanelUserMutationBody = BodyType<CreatePanelUserInput>
+    export type CreatePanelUserMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Create a new panel/staff user (admin only)
+ */
+export const useCreatePanelUser = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPanelUser>>, TError,{data: BodyType<CreatePanelUserInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPanelUser>>,
+        TError,
+        {data: BodyType<CreatePanelUserInput>},
+        TContext
+      > => {
+      return useMutation(getCreatePanelUserMutationOptions(options));
+    }
+
+export const getUpdatePanelUserUrl = (id: number,) => {
+
+
+
+
+  return `/api/users/${id}`
+}
+
+/**
+ * @summary Update name, email or password of a panel user (admin only)
+ */
+export const updatePanelUser = async (id: number,
+    updatePanelUserInput: UpdatePanelUserInput, options?: RequestInit): Promise<PanelUser> => {
+
+  return customFetch<PanelUser>(getUpdatePanelUserUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updatePanelUserInput)
+  }
+);}
+
+
+
+
+
+export const getUpdatePanelUserMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePanelUser>>, TError,{id: number;data: BodyType<UpdatePanelUserInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePanelUser>>, TError,{id: number;data: BodyType<UpdatePanelUserInput>}, TContext> => {
+
+const mutationKey = ['updatePanelUser'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePanelUser>>, {id: number;data: BodyType<UpdatePanelUserInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updatePanelUser(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePanelUserMutationResult = NonNullable<Awaited<ReturnType<typeof updatePanelUser>>>
+    export type UpdatePanelUserMutationBody = BodyType<UpdatePanelUserInput>
+    export type UpdatePanelUserMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update name, email or password of a panel user (admin only)
+ */
+export const useUpdatePanelUser = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePanelUser>>, TError,{id: number;data: BodyType<UpdatePanelUserInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePanelUser>>,
+        TError,
+        {id: number;data: BodyType<UpdatePanelUserInput>},
+        TContext
+      > => {
+      return useMutation(getUpdatePanelUserMutationOptions(options));
+    }
+
+export const getDeletePanelUserUrl = (id: number,) => {
+
+
+
+
+  return `/api/users/${id}`
+}
+
+/**
+ * @summary Delete a panel user (admin only)
+ */
+export const deletePanelUser = async (id: number, options?: RequestInit): Promise<SuccessResponse> => {
+
+  return customFetch<SuccessResponse>(getDeletePanelUserUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeletePanelUserMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePanelUser>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deletePanelUser>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deletePanelUser'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePanelUser>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deletePanelUser(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeletePanelUserMutationResult = NonNullable<Awaited<ReturnType<typeof deletePanelUser>>>
+
+    export type DeletePanelUserMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete a panel user (admin only)
+ */
+export const useDeletePanelUser = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePanelUser>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deletePanelUser>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeletePanelUserMutationOptions(options));
+    }
 
 export const getGetAllScoresSummaryUrl = () => {
 

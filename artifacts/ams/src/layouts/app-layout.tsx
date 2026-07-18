@@ -13,6 +13,7 @@ import {
   History,
   LogOut,
   Building,
+  UserCog,
 } from "lucide-react"
 import { useLogout } from "@workspace/api-client-react/api"
 
@@ -26,6 +27,7 @@ const ADMIN_LINKS = [
   { href: "/admin/reports",    label: "Reports",          icon: BarChart },
   { href: "/admin/sms",        label: "Bulk SMS",         icon: MessageSquare },
   { href: "/admin/audit",      label: "Audit Log",        icon: History },
+  { href: "/admin/users",      label: "User Accounts",    icon: UserCog },
 ]
 
 const INTERVIEWER_LINKS = [

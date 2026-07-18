@@ -17,6 +17,7 @@ import MeritListPage from '@/pages/admin/merit';
 import ReportsPage from '@/pages/admin/reports';
 import SmsPage from '@/pages/admin/sms';
 import AuditLogPage from '@/pages/admin/audit';
+import UsersPage from '@/pages/admin/users';
 
 import InterviewerDashboard from '@/pages/interviewer/dashboard';
 import AssignedApplicantsPage from '@/pages/interviewer/assigned-applicants';
@@ -69,6 +70,7 @@ function App() {
           <ProtectedRoute path="/admin/reports" component={ReportsPage} role="admin" />
           <ProtectedRoute path="/admin/sms" component={SmsPage} role="admin" />
           <ProtectedRoute path="/admin/audit" component={AuditLogPage} role="admin" />
+          <ProtectedRoute path="/admin/users" component={UsersPage} role="admin" />
           
           {/* Interviewer Routes */}
           <ProtectedRoute path="/interviewer/dashboard" component={InterviewerDashboard} role="interviewer" />

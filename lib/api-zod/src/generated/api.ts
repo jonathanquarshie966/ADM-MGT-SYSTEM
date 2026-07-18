@@ -655,6 +655,82 @@ export const GetScoreLockStatusResponse = zod.object({
 
 
 /**
+ * @summary List all staff/panel users (admin only)
+ */
+export const ListPanelUsersResponseItem = zod.object({
+  "id": zod.number(),
+  "username": zod.string(),
+  "name": zod.string(),
+  "email": zod.string().nullish(),
+  "role": zod.enum(['admin', 'interviewer_a', 'interviewer_b', 'interviewer_c'])
+})
+export const ListPanelUsersResponse = zod.array(ListPanelUsersResponseItem)
+
+
+/**
+ * @summary Create a new panel/staff user (admin only)
+ */
+export const createPanelUserBodyPasswordMin = 6;
+
+
+
+export const CreatePanelUserBody = zod.object({
+  "username": zod.string(),
+  "name": zod.string(),
+  "email": zod.string().optional(),
+  "password": zod.string().min(createPanelUserBodyPasswordMin),
+  "role": zod.enum(['admin', 'interviewer_a', 'interviewer_b', 'interviewer_c'])
+})
+
+export const CreatePanelUserResponse = zod.object({
+  "id": zod.number(),
+  "username": zod.string(),
+  "name": zod.string(),
+  "email": zod.string().nullish(),
+  "role": zod.enum(['admin', 'interviewer_a', 'interviewer_b', 'interviewer_c'])
+})
+
+
+/**
+ * @summary Update name, email or password of a panel user (admin only)
+ */
+export const UpdatePanelUserParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const updatePanelUserBodyPasswordMin = 6;
+
+
+
+export const UpdatePanelUserBody = zod.object({
+  "name": zod.string().optional(),
+  "email": zod.string().optional(),
+  "password": zod.string().min(updatePanelUserBodyPasswordMin).optional()
+})
+
+export const UpdatePanelUserResponse = zod.object({
+  "id": zod.number(),
+  "username": zod.string(),
+  "name": zod.string(),
+  "email": zod.string().nullish(),
+  "role": zod.enum(['admin', 'interviewer_a', 'interviewer_b', 'interviewer_c'])
+})
+
+
+/**
+ * @summary Delete a panel user (admin only)
+ */
+export const DeletePanelUserParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeletePanelUserResponse = zod.object({
+  "success": zod.boolean(),
+  "message": zod.string().optional()
+})
+
+
+/**
  * @summary Get all applicants with per-panel interview scores (admin only)
  */
 export const GetAllScoresSummaryResponseItem = zod.object({

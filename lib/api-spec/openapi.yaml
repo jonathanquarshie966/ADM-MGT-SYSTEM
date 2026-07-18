@@ -670,6 +670,86 @@ paths:
               schema:
                 $ref: "#/components/schemas/ScoreLockStatus"
 
+  /users:
+    get:
+      operationId: listPanelUsers
+      tags: [users]
+      summary: List all staff/panel users (admin only)
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PanelUser"
+    post:
+      operationId: createPanelUser
+      tags: [users]
+      summary: Create a new panel/staff user (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePanelUserInput"
+      responses:
+        "201":
+          description: Created user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PanelUser"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/{id}:
+    patch:
+      operationId: updatePanelUser
+      tags: [users]
+      summary: Update name, email or password of a panel user (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePanelUserInput"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PanelUser"
+    delete:
+      operationId: deletePanelUser
+      tags: [users]
+      summary: Delete a panel user (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
   /scores/all-summary:
     get:
       operationId: getAllScoresSummary
@@ -1349,6 +1429,50 @@ components:
           type: number
         grandTotal:
           type: number
+
+    PanelUser:
+      type: object
+      required: [id, username, name, role]
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        name:
+          type: string
+        email:
+          type: ["string", "null"]
+        role:
+          type: string
+          enum: [admin, interviewer_a, interviewer_b, interviewer_c]
+
+    CreatePanelUserInput:
+      type: object
+      required: [username, name, password, role]
+      properties:
+        username:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+          minLength: 6
+        role:
+          type: string
+          enum: [admin, interviewer_a, interviewer_b, interviewer_c]
+
+    UpdatePanelUserInput:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+          minLength: 6
 
     ApplicantProfile:
       type: object

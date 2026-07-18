@@ -351,6 +351,51 @@ export interface ApplicantScoreSummary {
   averageTotal: number | null;
 }
 
+export type PanelUserRole = typeof PanelUserRole[keyof typeof PanelUserRole];
+
+
+export const PanelUserRole = {
+  admin: 'admin',
+  interviewer_a: 'interviewer_a',
+  interviewer_b: 'interviewer_b',
+  interviewer_c: 'interviewer_c',
+} as const;
+
+export interface PanelUser {
+  id: number;
+  username: string;
+  name: string;
+  /** @nullable */
+  email?: string | null;
+  role: PanelUserRole;
+}
+
+export type CreatePanelUserInputRole = typeof CreatePanelUserInputRole[keyof typeof CreatePanelUserInputRole];
+
+
+export const CreatePanelUserInputRole = {
+  admin: 'admin',
+  interviewer_a: 'interviewer_a',
+  interviewer_b: 'interviewer_b',
+  interviewer_c: 'interviewer_c',
+} as const;
+
+export interface CreatePanelUserInput {
+  username: string;
+  name: string;
+  email?: string;
+  /** @minLength 6 */
+  password: string;
+  role: CreatePanelUserInputRole;
+}
+
+export interface UpdatePanelUserInput {
+  name?: string;
+  email?: string;
+  /** @minLength 6 */
+  password?: string;
+}
+
 export interface ApplicantProfile {
   id: number;
   mohPin: string;
