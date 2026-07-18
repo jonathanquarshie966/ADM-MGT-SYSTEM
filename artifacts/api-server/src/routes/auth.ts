@@ -27,6 +27,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
 
   const authUser = {
     id: user.id,
+    username: user.username,
     name: user.name,
     role: user.role as "admin" | "interviewer_a" | "interviewer_b" | "interviewer_c" | "applicant",
     email: user.email ?? null,

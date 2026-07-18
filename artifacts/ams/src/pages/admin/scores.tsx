@@ -1,5 +1,14 @@
 import * as React from "react"
-import { useListApplicants, useGetScoreLockStatus, useLockScores, getListApplicantsQueryKey, getGetScoreLockStatusQueryKey } from "@workspace/api-client-react/api"
+import {
+  useListApplicants,
+  useGetAllScoresSummary,
+  useGetScoreLockStatus,
+  useLockScores,
+  getGetScoreLockStatusQueryKey,
+  getListApplicantsQueryKey,
+  getGetAllScoresSummaryQueryKey,
+} from "@workspace/api-client-react/api"
+import type { ApplicantPanelScore } from "@workspace/api-client-react/api"
 import { useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -11,16 +20,30 @@ export default function InterviewScoresPage() {
   const [page, setPage] = React.useState(1)
 
   const { data: applicants } = useListApplicants({ page, limit: 10 })
+  const { data: allScores } = useGetAllScoresSummary()
   const { data: lockStatus } = useGetScoreLockStatus()
+
+  // Build a quick lookup map by applicantId
+  const scoreMap = React.useMemo(() => {
+    const m = new Map<number, ApplicantPanelScore>()
+    allScores?.forEach((s) => m.set(s.applicantId, s))
+    return m
+  }, [allScores])
 
   const toggleLock = useLockScores({
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetScoreLockStatusQueryKey() })
         queryClient.invalidateQueries({ queryKey: getListApplicantsQueryKey() })
-      }
-    }
+        queryClient.invalidateQueries({ queryKey: getGetAllScoresSummaryQueryKey() })
+      },
+    },
   })
+
+  function scoreCell(val: number | null | undefined) {
+    if (val == null) return <Badge variant="outline" className="text-muted-foreground">—</Badge>
+    return <Badge variant="secondary" className="font-mono">{val.toFixed(1)}</Badge>
+  }
 
   return (
     <div className="space-y-6">
@@ -39,20 +62,20 @@ export default function InterviewScoresPage() {
               <Unlock className="h-3.5 w-3.5" /> Unlocked
             </Badge>
           )}
-          
-          <Button 
+
+          <Button
             variant={lockStatus?.locked ? "outline" : "destructive"}
             className="flex items-center gap-2"
             onClick={() => {
-              if (confirm(`Are you sure you want to ${lockStatus?.locked ? 'unlock' : 'lock'} all scores?`)) {
+              if (confirm(`Are you sure you want to ${lockStatus?.locked ? "unlock" : "lock"} all scores?`)) {
                 toggleLock.mutate({ data: { locked: !lockStatus?.locked } })
               }
             }}
           >
             {lockStatus?.locked ? (
-              <><Unlock className="h-4 w-4"/> Unlock Scores</>
+              <><Unlock className="h-4 w-4" /> Unlock Scores</>
             ) : (
-              <><Lock className="h-4 w-4"/> Lock All Scores</>
+              <><Lock className="h-4 w-4" /> Lock All Scores</>
             )}
           </Button>
         </div>
@@ -73,27 +96,29 @@ export default function InterviewScoresPage() {
               <TableHead>Applicant Name</TableHead>
               <TableHead>MOH PIN</TableHead>
               <TableHead>Programme</TableHead>
-              <TableHead>Panel A</TableHead>
-              <TableHead>Panel B</TableHead>
-              <TableHead>Panel C</TableHead>
-              <TableHead className="font-bold text-primary">Avg Score</TableHead>
+              <TableHead className="text-center">Panel A</TableHead>
+              <TableHead className="text-center">Panel B</TableHead>
+              <TableHead className="text-center">Panel C</TableHead>
+              <TableHead className="text-center font-bold text-primary">Avg Score</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {applicants?.data?.map((applicant) => (
-              <TableRow key={applicant.id}>
-                <TableCell className="font-medium">{applicant.surname}, {applicant.firstName}</TableCell>
-                <TableCell className="font-mono text-sm">{applicant.mohPin}</TableCell>
-                <TableCell>{applicant.programme}</TableCell>
-                {/* Note: the backend applicant list doesn't include deep score breakdowns. 
-                    In a real app, this page would hit an endpoint that joins scores or we render a sub-component that fetches. 
-                    For now, we mock the UI columns to show intent. */}
-                <TableCell><Badge variant="outline">-</Badge></TableCell>
-                <TableCell><Badge variant="outline">-</Badge></TableCell>
-                <TableCell><Badge variant="outline">-</Badge></TableCell>
-                <TableCell className="font-bold text-primary">-</TableCell>
-              </TableRow>
-            ))}
+            {applicants?.data?.map((applicant) => {
+              const sc = scoreMap.get(applicant.id)
+              return (
+                <TableRow key={applicant.id}>
+                  <TableCell className="font-medium">{applicant.surname}, {applicant.firstName}</TableCell>
+                  <TableCell className="font-mono text-sm">{applicant.mohPin}</TableCell>
+                  <TableCell>{applicant.programme}</TableCell>
+                  <TableCell className="text-center">{scoreCell(sc?.panelA)}</TableCell>
+                  <TableCell className="text-center">{scoreCell(sc?.panelB)}</TableCell>
+                  <TableCell className="text-center">{scoreCell(sc?.panelC)}</TableCell>
+                  <TableCell className="text-center font-bold text-primary">
+                    {sc?.avgInterview != null ? sc.avgInterview.toFixed(1) : "—"}
+                  </TableCell>
+                </TableRow>
+              )
+            })}
             {applicants?.data?.length === 0 && (
               <TableRow>
                 <TableCell colSpan={7} className="h-32 text-center text-muted-foreground">
@@ -107,11 +132,17 @@ export default function InterviewScoresPage() {
         {applicants && applicants.total > 0 && (
           <div className="p-4 border-t flex items-center justify-between bg-muted/10">
             <div className="text-sm text-muted-foreground">
-              Showing <span className="font-medium text-foreground">{(page - 1) * 10 + 1}</span> to <span className="font-medium text-foreground">{Math.min(page * 10, applicants.total)}</span> of <span className="font-medium text-foreground">{applicants.total}</span> applicants
+              Showing <span className="font-medium text-foreground">{(page - 1) * 10 + 1}</span> to{" "}
+              <span className="font-medium text-foreground">{Math.min(page * 10, applicants.total)}</span> of{" "}
+              <span className="font-medium text-foreground">{applicants.total}</span> applicants
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Previous</Button>
-              <Button variant="outline" size="sm" onClick={() => setPage(p => p + 1)} disabled={page * 10 >= applicants.total}>Next</Button>
+              <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}>
+                Previous
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setPage((p) => p + 1)} disabled={page * 10 >= applicants.total}>
+                Next
+              </Button>
             </div>
           </div>
         )}

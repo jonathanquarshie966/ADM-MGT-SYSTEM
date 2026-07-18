@@ -5,6 +5,7 @@ const JWT_SECRET = process.env.SESSION_SECRET || "ams-secret-key-change-in-produ
 
 export interface AuthUser {
   id: number;
+  username: string;
   name: string;
   role: "admin" | "interviewer_a" | "interviewer_b" | "interviewer_c" | "applicant";
   email: string | null;

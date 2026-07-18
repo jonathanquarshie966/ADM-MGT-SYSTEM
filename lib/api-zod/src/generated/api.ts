@@ -517,6 +517,23 @@ export const BulkUploadAptitudeScoresResponse = zod.object({
 
 
 /**
+ * @summary Get the current applicant's own profile (applicant role only)
+ */
+export const GetMyApplicantProfileResponse = zod.object({
+  "id": zod.number(),
+  "mohPin": zod.string(),
+  "surname": zod.string(),
+  "firstName": zod.string(),
+  "programme": zod.string(),
+  "status": zod.string(),
+  "interviewDate": zod.string().nullish(),
+  "interviewGroup": zod.string().nullish(),
+  "gender": zod.string().nullish(),
+  "region": zod.string().nullish()
+})
+
+
+/**
  * @summary Get applicants assigned to the logged-in interviewer
  */
 export const GetMyAssignedApplicantsResponseItem = zod.object({
@@ -635,6 +652,22 @@ export const GetScoreLockStatusResponse = zod.object({
   "lockedAt": zod.string().nullish(),
   "lockedBy": zod.string().nullish()
 })
+
+
+/**
+ * @summary Get all applicants with per-panel interview scores (admin only)
+ */
+export const GetAllScoresSummaryResponseItem = zod.object({
+  "applicantId": zod.number(),
+  "name": zod.string(),
+  "mohPin": zod.string(),
+  "programme": zod.string(),
+  "panelA": zod.number().nullable(),
+  "panelB": zod.number().nullable(),
+  "panelC": zod.number().nullable(),
+  "avgInterview": zod.number().nullable()
+})
+export const GetAllScoresSummaryResponse = zod.array(GetAllScoresSummaryResponseItem)
 
 
 /**

@@ -34,7 +34,7 @@ const INTERVIEWER_LINKS = [
   { href: "/interviewer/applicants", label: "Assigned Applicants", icon: Users },
 ]
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default function AppLayout({ children, requiredRole }: { children: React.ReactNode; requiredRole?: string }) {
   const { user, isLoading, logout } = useAuth()
   const [location, setLocation] = useLocation()
   const logoutMutation = useLogout()
@@ -62,6 +62,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (!user) {
     setLocation("/login")
     return null
+  }
+
+  // Role-based guard
+  if (requiredRole) {
+    const isAdmin = user.role === "admin"
+    const isInterviewer = user.role.startsWith("interviewer")
+    if (requiredRole === "admin" && !isAdmin) {
+      setLocation(isInterviewer ? "/interviewer/dashboard" : "/login")
+      return null
+    }
+    if (requiredRole === "interviewer" && !isInterviewer) {
+      setLocation(isAdmin ? "/admin/dashboard" : "/login")
+      return null
+    }
   }
 
   return (

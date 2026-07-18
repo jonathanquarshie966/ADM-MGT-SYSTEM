@@ -24,6 +24,8 @@ import type {
   ApplicantDetail,
   ApplicantInput,
   ApplicantPage,
+  ApplicantPanelScore,
+  ApplicantProfile,
   ApplicantScoreSummary,
   ApplicantUpdate,
   AptitudeScore,
@@ -1951,6 +1953,83 @@ export const useBulkUploadAptitudeScores = <TError = ErrorType<unknown>,
       return useMutation(getBulkUploadAptitudeScoresMutationOptions(options));
     }
 
+export const getGetMyApplicantProfileUrl = () => {
+
+
+
+
+  return `/api/applicants/me`
+}
+
+/**
+ * @summary Get the current applicant's own profile (applicant role only)
+ */
+export const getMyApplicantProfile = async ( options?: RequestInit): Promise<ApplicantProfile> => {
+
+  return customFetch<ApplicantProfile>(getGetMyApplicantProfileUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyApplicantProfileQueryKey = () => {
+    return [
+    `/api/applicants/me`
+    ] as const;
+    }
+
+
+export const getGetMyApplicantProfileQueryOptions = <TData = Awaited<ReturnType<typeof getMyApplicantProfile>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyApplicantProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyApplicantProfileQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyApplicantProfile>>> = ({ signal }) => getMyApplicantProfile({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyApplicantProfile>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMyApplicantProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getMyApplicantProfile>>>
+export type GetMyApplicantProfileQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Get the current applicant's own profile (applicant role only)
+ */
+
+export function useGetMyApplicantProfile<TData = Awaited<ReturnType<typeof getMyApplicantProfile>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyApplicantProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMyApplicantProfileQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetMyAssignedApplicantsUrl = () => {
 
 
@@ -2390,6 +2469,83 @@ export function useGetScoreLockStatus<TData = Awaited<ReturnType<typeof getScore
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetScoreLockStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAllScoresSummaryUrl = () => {
+
+
+
+
+  return `/api/scores/all-summary`
+}
+
+/**
+ * @summary Get all applicants with per-panel interview scores (admin only)
+ */
+export const getAllScoresSummary = async ( options?: RequestInit): Promise<ApplicantPanelScore[]> => {
+
+  return customFetch<ApplicantPanelScore[]>(getGetAllScoresSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAllScoresSummaryQueryKey = () => {
+    return [
+    `/api/scores/all-summary`
+    ] as const;
+    }
+
+
+export const getGetAllScoresSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getAllScoresSummary>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAllScoresSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAllScoresSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAllScoresSummary>>> = ({ signal }) => getAllScoresSummary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAllScoresSummary>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAllScoresSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getAllScoresSummary>>>
+export type GetAllScoresSummaryQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get all applicants with per-panel interview scores (admin only)
+ */
+
+export function useGetAllScoresSummary<TData = Awaited<ReturnType<typeof getAllScoresSummary>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAllScoresSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAllScoresSummaryQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

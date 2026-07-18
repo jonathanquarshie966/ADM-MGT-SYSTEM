@@ -159,6 +159,35 @@ router.post("/applicants/import", requireAuth, requireAdmin, async (req, res): P
   res.json({ imported, skipped, errors });
 });
 
+router.get("/applicants/me", requireAuth, async (req, res): Promise<void> => {
+  const user = req.user!;
+  if (user.role !== "applicant") {
+    res.status(403).json({ error: "Only applicants can access this endpoint" });
+    return;
+  }
+  const [applicant] = await db
+    .select()
+    .from(applicantsTable)
+    .where(eq(applicantsTable.mohPin, user.username))
+    .limit(1);
+  if (!applicant) {
+    res.status(404).json({ error: "Applicant profile not found" });
+    return;
+  }
+  res.json({
+    id: applicant.id,
+    mohPin: applicant.mohPin,
+    surname: applicant.surname,
+    firstName: applicant.firstName,
+    programme: applicant.programme,
+    status: applicant.status,
+    interviewDate: applicant.interviewDate ?? null,
+    interviewGroup: applicant.interviewGroup ?? null,
+    gender: applicant.gender ?? null,
+    region: applicant.region ?? null,
+  });
+});
+
 router.get("/applicants/:id", requireAuth, async (req, res): Promise<void> => {
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(rawId, 10);

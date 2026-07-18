@@ -351,6 +351,38 @@ export interface ApplicantScoreSummary {
   averageTotal: number | null;
 }
 
+export interface ApplicantProfile {
+  id: number;
+  mohPin: string;
+  surname: string;
+  firstName: string;
+  programme: string;
+  status: string;
+  /** @nullable */
+  interviewDate?: string | null;
+  /** @nullable */
+  interviewGroup?: string | null;
+  /** @nullable */
+  gender?: string | null;
+  /** @nullable */
+  region?: string | null;
+}
+
+export interface ApplicantPanelScore {
+  applicantId: number;
+  name: string;
+  mohPin: string;
+  programme: string;
+  /** @nullable */
+  panelA: number | null;
+  /** @nullable */
+  panelB: number | null;
+  /** @nullable */
+  panelC: number | null;
+  /** @nullable */
+  avgInterview: number | null;
+}
+
 export interface ScoreLockStatus {
   locked: boolean;
   /** @nullable */

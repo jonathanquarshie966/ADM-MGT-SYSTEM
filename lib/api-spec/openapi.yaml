@@ -542,6 +542,31 @@ paths:
                 $ref: "#/components/schemas/ImportResult"
 
   # ── Interview Scores ──────────────────────────────────────────────────
+  /applicants/me:
+    get:
+      operationId: getMyApplicantProfile
+      tags: [applicants]
+      summary: Get the current applicant's own profile (applicant role only)
+      responses:
+        "200":
+          description: Applicant profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicantProfile"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /scores/my-applicants:
     get:
       operationId: getMyAssignedApplicants
@@ -644,6 +669,21 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ScoreLockStatus"
+
+  /scores/all-summary:
+    get:
+      operationId: getAllScoresSummary
+      tags: [scores]
+      summary: Get all applicants with per-panel interview scores (admin only)
+      responses:
+        "200":
+          description: Panel scores for every applicant
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApplicantPanelScore"
 
   # ── Merit List ────────────────────────────────────────────────────────
   /merit:
@@ -1309,6 +1349,52 @@ components:
           type: number
         grandTotal:
           type: number
+
+    ApplicantProfile:
+      type: object
+      required: [id, mohPin, surname, firstName, programme, status]
+      properties:
+        id:
+          type: integer
+        mohPin:
+          type: string
+        surname:
+          type: string
+        firstName:
+          type: string
+        programme:
+          type: string
+        status:
+          type: string
+        interviewDate:
+          type: ["string", "null"]
+        interviewGroup:
+          type: ["string", "null"]
+        gender:
+          type: ["string", "null"]
+        region:
+          type: ["string", "null"]
+
+    ApplicantPanelScore:
+      type: object
+      required: [applicantId, name, mohPin, programme, panelA, panelB, panelC, avgInterview]
+      properties:
+        applicantId:
+          type: integer
+        name:
+          type: string
+        mohPin:
+          type: string
+        programme:
+          type: string
+        panelA:
+          type: ["number", "null"]
+        panelB:
+          type: ["number", "null"]
+        panelC:
+          type: ["number", "null"]
+        avgInterview:
+          type: ["number", "null"]
 
     ScoreLockStatus:
       type: object

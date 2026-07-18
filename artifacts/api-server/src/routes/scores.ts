@@ -82,6 +82,72 @@ router.get("/scores/my-applicants", requireAuth, requireInterviewer, async (req,
   );
 });
 
+router.get("/scores/all-summary", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const applicants = await db
+    .select({
+      id: applicantsTable.id,
+      surname: applicantsTable.surname,
+      firstName: applicantsTable.firstName,
+      mohPin: applicantsTable.mohPin,
+      programme: applicantsTable.programme,
+    })
+    .from(applicantsTable);
+
+  const allScores = await db
+    .select({
+      applicantId: interviewScoresTable.applicantId,
+      appearance: interviewScoresTable.appearance,
+      communicationSkills: interviewScoresTable.communicationSkills,
+      professionalAttitude: interviewScoresTable.professionalAttitude,
+      knowledgeCriticalThinking: interviewScoresTable.knowledgeCriticalThinking,
+      generalPerformance: interviewScoresTable.generalPerformance,
+      role: usersTable.role,
+    })
+    .from(interviewScoresTable)
+    .leftJoin(usersTable, eq(interviewScoresTable.interviewerId, usersTable.id));
+
+  type PanelEntry = { panelA: number | null; panelB: number | null; panelC: number | null };
+  const scoreMap = new Map<number, PanelEntry>();
+
+  for (const row of allScores) {
+    if (!scoreMap.has(row.applicantId)) {
+      scoreMap.set(row.applicantId, { panelA: null, panelB: null, panelC: null });
+    }
+    const entry = scoreMap.get(row.applicantId)!;
+    const total =
+      parseFloat(row.appearance) +
+      parseFloat(row.communicationSkills) +
+      parseFloat(row.professionalAttitude) +
+      parseFloat(row.knowledgeCriticalThinking) +
+      parseFloat(row.generalPerformance);
+    const rounded = Math.round(total * 100) / 100;
+    if (row.role === "interviewer_a") entry.panelA = rounded;
+    else if (row.role === "interviewer_b") entry.panelB = rounded;
+    else if (row.role === "interviewer_c") entry.panelC = rounded;
+  }
+
+  const result = applicants.map((a) => {
+    const scores = scoreMap.get(a.id) ?? { panelA: null, panelB: null, panelC: null };
+    const panels = [scores.panelA, scores.panelB, scores.panelC].filter((s): s is number => s !== null);
+    const avgInterview =
+      panels.length > 0
+        ? Math.round((panels.reduce((sum, s) => sum + s, 0) / panels.length) * 100) / 100
+        : null;
+    return {
+      applicantId: a.id,
+      name: `${a.surname}, ${a.firstName}`,
+      mohPin: a.mohPin,
+      programme: a.programme,
+      panelA: scores.panelA,
+      panelB: scores.panelB,
+      panelC: scores.panelC,
+      avgInterview,
+    };
+  });
+
+  res.json(result);
+});
+
 router.get("/scores/:applicantId", requireAuth, requireInterviewer, async (req, res): Promise<void> => {
   const rawId = Array.isArray(req.params.applicantId) ? req.params.applicantId[0] : req.params.applicantId;
   const applicantId = parseInt(rawId, 10);

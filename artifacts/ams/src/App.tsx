@@ -35,7 +35,7 @@ const queryClient = new QueryClient({
 function ProtectedRoute({ component: Component, path, role }: { component: any, path: string, role?: string }) {
   return (
     <Route path={path}>
-      <AppLayout>
+      <AppLayout requiredRole={role}>
         <Component />
       </AppLayout>
     </Route>

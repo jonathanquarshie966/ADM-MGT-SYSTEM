@@ -12,6 +12,8 @@ export * from './applicantGender';
 export * from './applicantInput';
 export * from './applicantInputGender';
 export * from './applicantPage';
+export * from './applicantPanelScore';
+export * from './applicantProfile';
 export * from './applicantScoreSummary';
 export * from './applicantStatus';
 export * from './applicantUpdate';
