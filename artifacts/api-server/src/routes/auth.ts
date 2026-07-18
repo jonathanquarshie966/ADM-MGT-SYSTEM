@@ -26,7 +26,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
       .where(eq(applicantsTable.mohPin, identifier.trim().toUpperCase()))
       .limit(1);
 
-    if (!applicant || applicant.serialNumber !== password.trim()) {
+    if (!applicant || applicant.serialNumber.toUpperCase() !== password.trim().toUpperCase()) {
       res.status(401).json({ error: "Invalid MOH PIN or Serial Number" });
       return;
     }
