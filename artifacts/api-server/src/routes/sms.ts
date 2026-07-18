@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, smsTemplatesTable, smsLogsTable, applicantsTable } from "@workspace/db";
+import { db, smsTemplatesTable, smsLogsTable, applicantsTable, schedulesTable } from "@workspace/db";
 import { eq, and, inArray } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
 import { logAudit, actorName } from "../lib/audit";
@@ -17,18 +17,13 @@ router.post("/sms/templates", requireAuth, requireAdmin, async (req, res): Promi
     res.status(400).json({ error: "Name and message are required" });
     return;
   }
-
   const [template] = await db.insert(smsTemplatesTable).values({ name, message }).returning();
   res.status(201).json({ ...template, createdAt: template.createdAt.toISOString() });
 });
 
 router.patch("/sms/templates/:id", requireAuth, requireAdmin, async (req, res): Promise<void> => {
-  const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const id = parseInt(rawId, 10);
-  if (isNaN(id)) {
-    res.status(400).json({ error: "Invalid id" });
-    return;
-  }
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
   const [template] = await db
     .update(smsTemplatesTable)
@@ -36,13 +31,32 @@ router.patch("/sms/templates/:id", requireAuth, requireAdmin, async (req, res): 
     .where(eq(smsTemplatesTable.id, id))
     .returning();
 
-  if (!template) {
-    res.status(404).json({ error: "Template not found" });
-    return;
-  }
-
+  if (!template) { res.status(404).json({ error: "Template not found" }); return; }
   res.json({ ...template, createdAt: template.createdAt.toISOString() });
 });
+
+/** Replace personalisation tokens in a message template */
+function personalise(
+  template: string,
+  applicant: {
+    firstName: string;
+    surname: string;
+    mohPin: string;
+    interviewDate: string | null;
+    aptitudeDate: string | null;
+  },
+): string {
+  const fullName = `${applicant.firstName} ${applicant.surname}`;
+  return template
+    .replace(/\{name\}/gi, fullName)
+    .replace(/\{first_name\}/gi, applicant.firstName)
+    .replace(/\{surname\}/gi, applicant.surname)
+    .replace(/\{pin\}/gi, applicant.mohPin)
+    .replace(/\{interview_date\}/gi, applicant.interviewDate ?? "TBD")
+    .replace(/\{aptitude_date\}/gi, applicant.aptitudeDate ?? "TBD")
+    // generic {date} resolves to whichever is set (prefer interview if both set)
+    .replace(/\{date\}/gi, applicant.interviewDate ?? applicant.aptitudeDate ?? "TBD");
+}
 
 router.post("/sms/send", requireAuth, requireAdmin, async (req, res): Promise<void> => {
   const { message, filter } = req.body as {
@@ -51,6 +65,8 @@ router.post("/sms/send", requireAuth, requireAdmin, async (req, res): Promise<vo
       programme?: string;
       interviewDate?: string;
       interviewGroup?: string;
+      scheduleId?: number;       // interview schedule
+      aptitudeScheduleId?: number; // aptitude schedule
       applicantIds?: number[];
       all?: boolean;
     };
@@ -61,55 +77,121 @@ router.post("/sms/send", requireAuth, requireAdmin, async (req, res): Promise<vo
     return;
   }
 
-  // Get target applicants based on filter
-  let applicants: Array<{ id: number; phoneNumber: string | null; surname: string }> = [];
+  // Fetch full applicant records so we can personalise each message
+  type ApplicantRow = {
+    id: number;
+    phoneNumber: string | null;
+    firstName: string;
+    surname: string;
+    mohPin: string;
+    interviewDate: string | null;
+    aptitudeDate: string | null;
+  };
+
+  const cols = {
+    id: applicantsTable.id,
+    phoneNumber: applicantsTable.phoneNumber,
+    firstName: applicantsTable.firstName,
+    surname: applicantsTable.surname,
+    mohPin: applicantsTable.mohPin,
+    interviewDate: applicantsTable.interviewDate,
+    aptitudeDate: applicantsTable.aptitudeDate,
+  };
+
+  let applicants: ApplicantRow[] = [];
 
   if (filter?.applicantIds && filter.applicantIds.length > 0) {
-    applicants = await db
-      .select({ id: applicantsTable.id, phoneNumber: applicantsTable.phoneNumber, surname: applicantsTable.surname })
-      .from(applicantsTable)
+    applicants = await db.select(cols).from(applicantsTable)
       .where(inArray(applicantsTable.id, filter.applicantIds));
+
+  } else if (filter?.scheduleId) {
+    applicants = await db.select(cols).from(applicantsTable)
+      .where(eq(applicantsTable.scheduleId, filter.scheduleId));
+
+  } else if (filter?.aptitudeScheduleId) {
+    applicants = await db.select(cols).from(applicantsTable)
+      .where(eq(applicantsTable.aptitudeScheduleId, filter.aptitudeScheduleId));
+
   } else {
     const conditions: ReturnType<typeof eq>[] = [];
-    if (filter?.programme) conditions.push(eq(applicantsTable.programme, filter.programme));
+    if (filter?.programme)     conditions.push(eq(applicantsTable.programme,     filter.programme));
     if (filter?.interviewDate) conditions.push(eq(applicantsTable.interviewDate, filter.interviewDate));
-    if (filter?.interviewGroup) conditions.push(eq(applicantsTable.interviewGroup, filter.interviewGroup));
+    if (filter?.interviewGroup)conditions.push(eq(applicantsTable.interviewGroup,filter.interviewGroup));
 
-    applicants = await db
-      .select({ id: applicantsTable.id, phoneNumber: applicantsTable.phoneNumber, surname: applicantsTable.surname })
-      .from(applicantsTable)
+    applicants = await db.select(cols).from(applicantsTable)
       .where(conditions.length > 0 ? and(...conditions) : undefined);
   }
 
   let sent = 0;
   let failed = 0;
 
-  // Simulate SMS sending — record logs
   for (const a of applicants) {
+    const personalised = personalise(message, a);
     const phone = a.phoneNumber ?? "";
     if (!phone) {
       await db.insert(smsLogsTable).values({
-        recipient: `Applicant ${a.id} (no phone)`,
+        recipient: `${a.firstName} ${a.surname} (no phone)`,
         applicantId: a.id,
-        message,
+        message: personalised,
         status: "failed",
       });
       failed++;
     } else {
-      // In production, integrate with SMS provider here
+      // TODO: integrate with real SMS provider (Arkesel / mNotify / Twilio)
       await db.insert(smsLogsTable).values({
         recipient: phone,
         applicantId: a.id,
-        message,
+        message: personalised,
         status: "sent",
       });
       sent++;
     }
   }
 
-  await logAudit("SEND_BULK_SMS", actorName(req.user), `Sent bulk SMS to ${sent} recipients, ${failed} failed`, "sms");
+  await logAudit(
+    "SEND_BULK_SMS",
+    actorName(req.user),
+    `Sent bulk SMS to ${sent} recipients, ${failed} failed`,
+    "sms",
+  );
 
-  res.json({ sent, failed });
+  res.json({ sent, failed, total: applicants.length });
+});
+
+/** Preview how many applicants would receive an SMS for a given filter */
+router.post("/sms/preview", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const { filter } = req.body as {
+    filter?: {
+      programme?: string;
+      scheduleId?: number;
+      aptitudeScheduleId?: number;
+      all?: boolean;
+    };
+  };
+
+  let count = 0;
+
+  if (filter?.scheduleId) {
+    const rows = await db.select({ id: applicantsTable.id })
+      .from(applicantsTable)
+      .where(eq(applicantsTable.scheduleId, filter.scheduleId));
+    count = rows.length;
+  } else if (filter?.aptitudeScheduleId) {
+    const rows = await db.select({ id: applicantsTable.id })
+      .from(applicantsTable)
+      .where(eq(applicantsTable.aptitudeScheduleId, filter.aptitudeScheduleId));
+    count = rows.length;
+  } else if (filter?.programme) {
+    const rows = await db.select({ id: applicantsTable.id })
+      .from(applicantsTable)
+      .where(eq(applicantsTable.programme, filter.programme));
+    count = rows.length;
+  } else {
+    const rows = await db.select({ id: applicantsTable.id }).from(applicantsTable);
+    count = rows.length;
+  }
+
+  res.json({ count });
 });
 
 router.get("/sms/logs", requireAuth, requireAdmin, async (req, res): Promise<void> => {

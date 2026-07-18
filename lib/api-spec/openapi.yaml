@@ -2033,6 +2033,12 @@ components:
               type: string
             interviewGroup:
               type: string
+            scheduleId:
+              type: integer
+              description: Filter by interview schedule ID
+            aptitudeScheduleId:
+              type: integer
+              description: Filter by aptitude test schedule ID
             applicantIds:
               type: array
               items:

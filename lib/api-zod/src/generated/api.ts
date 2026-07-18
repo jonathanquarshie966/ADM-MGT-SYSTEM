@@ -1126,6 +1126,8 @@ export const SendBulkSmsBody = zod.object({
   "programme": zod.string().optional(),
   "interviewDate": zod.string().optional(),
   "interviewGroup": zod.string().optional(),
+  "scheduleId": zod.number().optional().describe('Filter by interview schedule ID'),
+  "aptitudeScheduleId": zod.number().optional().describe('Filter by aptitude test schedule ID'),
   "applicantIds": zod.array(zod.number()).optional(),
   "all": zod.boolean().optional()
 }).optional()

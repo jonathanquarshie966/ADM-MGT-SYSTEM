@@ -10,6 +10,10 @@ export type SendSmsInputFilter = {
   programme?: string;
   interviewDate?: string;
   interviewGroup?: string;
+  /** Filter by interview schedule ID */
+  scheduleId?: number;
+  /** Filter by aptitude test schedule ID */
+  aptitudeScheduleId?: number;
   applicantIds?: number[];
   all?: boolean;
 };
