@@ -53,6 +53,20 @@ function withDay(dateStr?: string | null): string | null | undefined {
   return d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
 }
 
+/** Returns "YYYY-MM-DD" for the day before a given date string (local arithmetic, no UTC shift). */
+function dayBefore(iso?: string | null): string | null {
+  if (!iso) return null
+  const parts = iso.split("-").map(Number)
+  if (parts.length !== 3) return null
+  const [y, m, d] = parts
+  const prev = new Date(y, m - 1, d - 1)
+  return [
+    prev.getFullYear(),
+    String(prev.getMonth() + 1).padStart(2, "0"),
+    String(prev.getDate()).padStart(2, "0"),
+  ].join("-")
+}
+
 /** Live countdown to midnight of the target date. */
 function Countdown({ dateStr, accent = "red" }: { dateStr?: string | null; accent?: "red" | "amber" }) {
   const [, tick] = React.useReducer(n => n + 1, 0)
@@ -240,11 +254,11 @@ export default function ApplicantPortal() {
                 </div>
               </CardHeader>
               <CardContent className="p-5 space-y-0">
-                <InfoRow label="Date"           value={withDay(settings?.aptitudeTestDate)} />
+                <InfoRow label="Date"           value={withDay(dayBefore(profile.interviewDate))} />
                 <InfoRow label="Reporting Time" value="2:00 PM" />
                 <InfoRow label="Start Time"     value="4:00 PM" />
                 <InfoRow label="Venue"          value="College ICT Lab" />
-                <Countdown dateStr={settings?.aptitudeTestDate} accent="amber" />
+                <Countdown dateStr={dayBefore(profile.interviewDate)} accent="amber" />
               </CardContent>
             </Card>
 
@@ -260,10 +274,10 @@ export default function ApplicantPortal() {
                 </div>
               </CardHeader>
               <CardContent className="p-5 space-y-0">
-                <InfoRow label="Date"           value={withDay(settings?.interviewDate ?? profile.interviewDate)} />
+                <InfoRow label="Date"           value={withDay(profile.interviewDate)} />
                 <InfoRow label="Reporting Time" value="6:30 AM" />
                 <InfoRow label="Venue"          value="College of Nursing and Midwifery, Tanoso – Ahafo Region" />
-                <Countdown dateStr={settings?.interviewDate ?? profile.interviewDate} accent="red" />
+                <Countdown dateStr={profile.interviewDate} accent="red" />
               </CardContent>
             </Card>
 

@@ -6,14 +6,7 @@ import { logAudit, actorName } from "../lib/audit";
 
 const router: IRouter = Router();
 
-const APTITUDE_KEYS = [
-  "interview_date",
-  "aptitude_test_time",
-  "aptitude_test_venue",
-  "aptitude_test_instructions",
-  "interview_reporting_time",
-  "interview_instructions",
-];
+const APTITUDE_KEYS: string[] = [];  // all values are now hardcoded; key kept for future use
 
 /** Returns "YYYY-MM-DD" for the day before the given ISO date string, or null.
  *  Uses pure local arithmetic to avoid UTC offset shifting the result. */
