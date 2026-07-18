@@ -218,8 +218,17 @@ export interface ImportResult {
   errors: string[];
 }
 
+export type ScheduleType = typeof ScheduleType[keyof typeof ScheduleType];
+
+
+export const ScheduleType = {
+  interview: 'interview',
+  aptitude: 'aptitude',
+} as const;
+
 export interface Schedule {
   id: number;
+  type?: ScheduleType;
   name: string;
   interviewDate: string;
   venue: string;
@@ -234,7 +243,16 @@ export interface Schedule {
   createdAt?: string;
 }
 
+export type ScheduleInputType = typeof ScheduleInputType[keyof typeof ScheduleInputType];
+
+
+export const ScheduleInputType = {
+  interview: 'interview',
+  aptitude: 'aptitude',
+} as const;
+
 export interface ScheduleInput {
+  type?: ScheduleInputType;
   name: string;
   interviewDate: string;
   venue: string;
@@ -244,7 +262,16 @@ export interface ScheduleInput {
   batch?: string;
 }
 
+export type ScheduleUpdateType = typeof ScheduleUpdateType[keyof typeof ScheduleUpdateType];
+
+
+export const ScheduleUpdateType = {
+  interview: 'interview',
+  aptitude: 'aptitude',
+} as const;
+
 export interface ScheduleUpdate {
+  type?: ScheduleUpdateType;
   name?: string;
   interviewDate?: string;
   venue?: string;
@@ -366,6 +393,12 @@ export interface PanelAssignmentApplicant {
   interviewGroup?: string | null;
   /** @nullable */
   assignedPanel?: string | null;
+  /** @nullable */
+  aptitudeDate?: string | null;
+  /** @nullable */
+  aptitudeScheduleId?: number | null;
+  /** @nullable */
+  scheduleId?: number | null;
   status: string;
 }
 

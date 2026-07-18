@@ -30,8 +30,10 @@ export const applicantsTable = pgTable("applicants", {
   district: text("district"),
   interviewDate: text("interview_date"),
   interviewGroup: text("interview_group"),
-  scheduleId: integer("schedule_id"),
-  assignedPanel: text("assigned_panel"), // "Panel A" | "Panel B" | null
+  scheduleId: integer("schedule_id"),         // interview schedule
+  aptitudeScheduleId: integer("aptitude_schedule_id"), // aptitude test schedule
+  aptitudeDate: text("aptitude_date"),        // denormalised date from aptitude schedule
+  assignedPanel: text("assigned_panel"),       // "Panel A" | "Panel B" | null
   status: applicantStatusEnum("status").notNull().default("Application Submitted"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

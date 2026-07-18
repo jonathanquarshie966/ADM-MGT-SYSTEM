@@ -5,8 +5,10 @@
  * Admissions Management System API
  * OpenAPI spec version: 0.1.0
  */
+import type { ScheduleInputType } from './scheduleInputType';
 
 export interface ScheduleInput {
+  type?: ScheduleInputType;
   name: string;
   interviewDate: string;
   venue: string;

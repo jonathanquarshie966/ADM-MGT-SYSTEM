@@ -21,5 +21,11 @@ export interface PanelAssignmentApplicant {
   interviewGroup?: string | null;
   /** @nullable */
   assignedPanel?: string | null;
+  /** @nullable */
+  aptitudeDate?: string | null;
+  /** @nullable */
+  aptitudeScheduleId?: number | null;
+  /** @nullable */
+  scheduleId?: number | null;
   status: string;
 }

@@ -5,8 +5,10 @@
  * Admissions Management System API
  * OpenAPI spec version: 0.1.0
  */
+import type { ScheduleUpdateType } from './scheduleUpdateType';
 
 export interface ScheduleUpdate {
+  type?: ScheduleUpdateType;
   name?: string;
   interviewDate?: string;
   venue?: string;

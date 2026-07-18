@@ -337,8 +337,11 @@ export const UpdateApplicantStatusResponse = zod.object({
 /**
  * @summary List interview schedules
  */
+export const listSchedulesResponseTypeDefault = `interview`;
+
 export const ListSchedulesResponseItem = zod.object({
   "id": zod.number(),
+  "type": zod.enum(['interview', 'aptitude']).default(listSchedulesResponseTypeDefault),
   "name": zod.string(),
   "interviewDate": zod.string(),
   "venue": zod.string(),
@@ -355,7 +358,10 @@ export const ListSchedulesResponse = zod.array(ListSchedulesResponseItem)
 /**
  * @summary Create interview schedule (admin)
  */
+export const createScheduleBodyTypeDefault = `interview`;
+
 export const CreateScheduleBody = zod.object({
+  "type": zod.enum(['interview', 'aptitude']).default(createScheduleBodyTypeDefault),
   "name": zod.string(),
   "interviewDate": zod.string(),
   "venue": zod.string(),
@@ -365,8 +371,11 @@ export const CreateScheduleBody = zod.object({
   "batch": zod.string().optional()
 })
 
+export const createScheduleResponseTypeDefault = `interview`;
+
 export const CreateScheduleResponse = zod.object({
   "id": zod.number(),
+  "type": zod.enum(['interview', 'aptitude']).default(createScheduleResponseTypeDefault),
   "name": zod.string(),
   "interviewDate": zod.string(),
   "venue": zod.string(),
@@ -386,8 +395,11 @@ export const GetScheduleParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const getScheduleResponseTypeDefault = `interview`;
+
 export const GetScheduleResponse = zod.object({
   "id": zod.number(),
+  "type": zod.enum(['interview', 'aptitude']).default(getScheduleResponseTypeDefault),
   "name": zod.string(),
   "interviewDate": zod.string(),
   "venue": zod.string(),
@@ -408,6 +420,7 @@ export const UpdateScheduleParams = zod.object({
 })
 
 export const UpdateScheduleBody = zod.object({
+  "type": zod.enum(['interview', 'aptitude']).optional(),
   "name": zod.string().optional(),
   "interviewDate": zod.string().optional(),
   "venue": zod.string().optional(),
@@ -417,8 +430,11 @@ export const UpdateScheduleBody = zod.object({
   "batch": zod.string().optional()
 })
 
+export const updateScheduleResponseTypeDefault = `interview`;
+
 export const UpdateScheduleResponse = zod.object({
   "id": zod.number(),
+  "type": zod.enum(['interview', 'aptitude']).default(updateScheduleResponseTypeDefault),
   "name": zod.string(),
   "interviewDate": zod.string(),
   "venue": zod.string(),
@@ -675,6 +691,9 @@ export const ListApplicantsForPanelAssignmentResponseItem = zod.object({
   "interviewDate": zod.string().nullish(),
   "interviewGroup": zod.string().nullish(),
   "assignedPanel": zod.string().nullish(),
+  "aptitudeDate": zod.string().nullish(),
+  "aptitudeScheduleId": zod.number().nullish(),
+  "scheduleId": zod.number().nullish(),
   "status": zod.string()
 })
 export const ListApplicantsForPanelAssignmentResponse = zod.array(ListApplicantsForPanelAssignmentResponseItem)

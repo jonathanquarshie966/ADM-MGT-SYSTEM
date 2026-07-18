@@ -98,6 +98,9 @@ router.get("/applicants/panel-assignment", requireAuth, requireAdmin, async (req
     interviewDate: applicantsTable.interviewDate,
     interviewGroup: applicantsTable.interviewGroup,
     assignedPanel: applicantsTable.assignedPanel,
+    aptitudeDate: applicantsTable.aptitudeDate,
+    aptitudeScheduleId: applicantsTable.aptitudeScheduleId,
+    scheduleId: applicantsTable.scheduleId,
     status: applicantsTable.status,
   }).from(applicantsTable).$dynamic();
 

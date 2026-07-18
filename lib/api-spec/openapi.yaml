@@ -1439,6 +1439,10 @@ components:
       properties:
         id:
           type: integer
+        type:
+          type: string
+          enum: [interview, aptitude]
+          default: interview
         name:
           type: string
         interviewDate:
@@ -1462,6 +1466,10 @@ components:
       type: object
       required: [name, interviewDate, venue, time]
       properties:
+        type:
+          type: string
+          enum: [interview, aptitude]
+          default: interview
         name:
           type: string
         interviewDate:
@@ -1480,6 +1488,9 @@ components:
     ScheduleUpdate:
       type: object
       properties:
+        type:
+          type: string
+          enum: [interview, aptitude]
         name:
           type: string
         interviewDate:
@@ -1664,6 +1675,12 @@ components:
           type: ["string", "null"]
         assignedPanel:
           type: ["string", "null"]
+        aptitudeDate:
+          type: ["string", "null"]
+        aptitudeScheduleId:
+          type: ["integer", "null"]
+        scheduleId:
+          type: ["integer", "null"]
         status:
           type: string
 

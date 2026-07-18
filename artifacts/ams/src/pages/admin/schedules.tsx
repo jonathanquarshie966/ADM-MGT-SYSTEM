@@ -16,26 +16,27 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Plus, Calendar, Clock, MapPin, Users, Trash2, UserPlus, Loader2, CheckSquare, Square, Search } from "lucide-react"
+import { Plus, Calendar, Clock, MapPin, Users, Trash2, UserPlus, Loader2, CheckSquare, Square, Search, FlaskConical } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
+const PANELS = [
+  { value: "Panel A", label: "Panel A (interviewer_a)" },
+  { value: "Panel B", label: "Panel B (interviewer_b)" },
+]
+
 // ── Assign Applicants Dialog ─────────────────────────────────────────────────
-function AssignDialog({
-  schedule,
-  onClose,
-}: {
-  schedule: Schedule
-  onClose: () => void
-}) {
+function AssignDialog({ schedule, onClose }: { schedule: Schedule; onClose: () => void }) {
   const queryClient = useQueryClient()
   const { toast } = useToast()
   const [search, setSearch] = React.useState("")
   const [selected, setSelected] = React.useState<Set<number>>(new Set())
   const [filter, setFilter] = React.useState<"all" | "unscheduled" | "scheduled">("all")
 
-  // Fetch applicants filtered by the schedule's panel (if set)
+  const isAptitude = schedule.type === "aptitude"
+
+  // For interview schedules, filter by panel. For aptitude, show everyone.
   const { data: applicants = [], isLoading } = useListApplicantsForPanelAssignment(
-    schedule.panel ? { assignedPanel: schedule.panel } : {},
+    !isAptitude && schedule.panel ? { assignedPanel: schedule.panel } : {},
   )
 
   const assignApplicants = useAssignApplicantsToSchedule({
@@ -50,9 +51,14 @@ function AssignDialog({
     },
   })
 
-  // Derive "is already scheduled" from whether they have an interviewDate set
+  // "Already scheduled" check differs by type
   const isScheduled = (a: PanelAssignmentApplicant) =>
-    !!a.interviewDate && a.interviewDate.trim() !== ""
+    isAptitude
+      ? !!a.aptitudeDate && a.aptitudeDate.trim() !== ""
+      : !!a.interviewDate && a.interviewDate.trim() !== ""
+
+  const getScheduledDate = (a: PanelAssignmentApplicant) =>
+    isAptitude ? a.aptitudeDate : a.interviewDate
 
   const filtered = applicants.filter(a => {
     const term = search.toLowerCase()
@@ -106,9 +112,11 @@ function AssignDialog({
           <UserPlus className="h-5 w-5" /> Assign Applicants — {schedule.name}
         </DialogTitle>
         <p className="text-sm text-muted-foreground mt-1">
-          {schedule.panel
-            ? <>Showing applicants assigned to <strong>{schedule.panel}</strong>.</>
-            : <>No panel set on this schedule — showing all applicants.</>}
+          {isAptitude
+            ? "Showing all applicants. Assign them to this aptitude test session."
+            : schedule.panel
+              ? <>Showing applicants assigned to <strong>{schedule.panel}</strong>.</>
+              : "No panel set — showing all applicants."}
         </p>
       </DialogHeader>
 
@@ -138,9 +146,7 @@ function AssignDialog({
           />
         </div>
         <Select value={filter} onValueChange={v => setFilter(v as any)}>
-          <SelectTrigger className="w-[160px] h-9">
-            <SelectValue />
-          </SelectTrigger>
+          <SelectTrigger className="w-[160px] h-9"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All</SelectItem>
             <SelectItem value="unscheduled">Unscheduled only</SelectItem>
@@ -169,7 +175,7 @@ function AssignDialog({
                 <TableHead>Applicant</TableHead>
                 <TableHead>Programme</TableHead>
                 <TableHead>Gender</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead>{isAptitude ? "Aptitude Status" : "Interview Status"}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -204,7 +210,7 @@ function AssignDialog({
                     <TableCell>
                       {scheduled ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700 border border-green-200">
-                          Scheduled · {a.interviewDate}
+                          Scheduled · {getScheduledDate(a)}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 border border-amber-200">
@@ -243,30 +249,36 @@ function AssignDialog({
   )
 }
 
-const PANELS = [
-  { value: "Panel A", label: "Panel A (interviewer_a)" },
-  { value: "Panel B", label: "Panel B (interviewer_b)" },
-]
-
+// ── Main Page ────────────────────────────────────────────────────────────────
 export default function SchedulesPage() {
   const queryClient = useQueryClient()
   const { toast } = useToast()
   const { data: schedules } = useListSchedules()
 
+  const [activeTab, setActiveTab] = React.useState<"interview" | "aptitude">("interview")
   const [showCreate, setShowCreate] = React.useState(false)
-  const [form, setForm] = React.useState({ name: "", interviewDate: "", venue: "", time: "", panel: "", room: "", batch: "" })
+  const [form, setForm] = React.useState({
+    type: "interview" as "interview" | "aptitude",
+    name: "", interviewDate: "", venue: "", time: "", panel: "", room: "", batch: "",
+  })
   const [assignSchedule, setAssignSchedule] = React.useState<Schedule | null>(null)
 
   // Selection state
   const [selected, setSelected] = React.useState<Set<number>>(new Set())
   const [showBulkConfirm, setShowBulkConfirm] = React.useState(false)
 
+  // Open create dialog pre-set to the active tab's type
+  const openCreate = () => {
+    setForm({ type: activeTab, name: "", interviewDate: "", venue: "", time: "", panel: "", room: "", batch: "" })
+    setShowCreate(true)
+  }
+
   const createSchedule = useCreateSchedule({
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListSchedulesQueryKey() })
         setShowCreate(false)
-        setForm({ name: "", interviewDate: "", venue: "", time: "", panel: "", room: "", batch: "" })
+        setForm({ type: activeTab, name: "", interviewDate: "", venue: "", time: "", panel: "", room: "", batch: "" })
         toast({ title: "Schedule created successfully" })
       },
       onError: (e: any) => toast({ variant: "destructive", title: "Error", description: e?.data?.error || "Failed to create schedule" }),
@@ -290,10 +302,12 @@ export default function SchedulesPage() {
     createSchedule.mutate({ data: form })
   }
 
-  // Selection helpers
-  const allIds = schedules?.map(s => s.id) ?? []
+  // Filter schedules by active tab
+  const tabSchedules = schedules?.filter(s => (s.type ?? "interview") === activeTab) ?? []
+
+  // Selection helpers (scoped to visible tab)
+  const allIds = tabSchedules.map(s => s.id)
   const allSelected = allIds.length > 0 && allIds.every(id => selected.has(id))
-  const someSelected = allIds.some(id => selected.has(id))
 
   const toggleAll = () => {
     setSelected(prev => {
@@ -332,42 +346,58 @@ export default function SchedulesPage() {
     }
   }
 
+  const interviewCount = schedules?.filter(s => (s.type ?? "interview") === "interview").length ?? 0
+  const aptitudeCount  = schedules?.filter(s => s.type === "aptitude").length ?? 0
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Interview Schedules</h1>
-          <p className="text-muted-foreground mt-1">Manage interview batches, panels, and venues.</p>
+          <p className="text-muted-foreground mt-1">Manage interview and aptitude test batches.</p>
         </div>
         <div className="flex items-center gap-2">
-          {schedules && schedules.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="flex items-center gap-1.5 text-xs h-8"
-              onClick={toggleAll}
-            >
+          {tabSchedules.length > 0 && (
+            <Button variant="outline" size="sm" className="flex items-center gap-1.5 text-xs h-8" onClick={toggleAll}>
               {allSelected
                 ? <><CheckSquare className="h-3.5 w-3.5 text-primary" /> Deselect All</>
                 : <><Square className="h-3.5 w-3.5" /> Select All</>}
             </Button>
           )}
-          <Button className="flex items-center gap-2" onClick={() => setShowCreate(true)}>
+          <Button className="flex items-center gap-2" onClick={openCreate}>
             <Plus className="h-4 w-4" /> Create Schedule
           </Button>
         </div>
+      </div>
+
+      {/* ── Tabs ── */}
+      <div className="flex gap-1 bg-muted/40 p-1 rounded-lg w-fit border">
+        {([
+          { key: "interview", label: "Interview", icon: <Users className="h-4 w-4" />, count: interviewCount },
+          { key: "aptitude",  label: "Aptitude Test", icon: <FlaskConical className="h-4 w-4" />, count: aptitudeCount },
+        ] as const).map(tab => (
+          <button
+            key={tab.key}
+            onClick={() => { setActiveTab(tab.key); setSelected(new Set()) }}
+            className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all ${
+              activeTab === tab.key
+                ? "bg-background text-foreground shadow-sm border"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {tab.icon} {tab.label}
+            <span className={`ml-1 text-xs px-1.5 py-0.5 rounded-full font-bold ${
+              activeTab === tab.key ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+            }`}>{tab.count}</span>
+          </button>
+        ))}
       </div>
 
       {/* Bulk action bar */}
       {selected.size > 0 && (
         <div className="bg-destructive/5 border border-destructive/20 rounded-lg px-4 py-2.5 flex items-center gap-3">
           <span className="text-sm font-semibold text-destructive">{selected.size} selected</span>
-          <Button
-            size="sm" variant="destructive"
-            className="h-7 text-xs flex items-center gap-1.5"
-            onClick={() => setShowBulkConfirm(true)}
-            disabled={deleteSchedule.isPending}
-          >
+          <Button size="sm" variant="destructive" className="h-7 text-xs flex items-center gap-1.5" onClick={() => setShowBulkConfirm(true)} disabled={deleteSchedule.isPending}>
             <Trash2 className="h-3.5 w-3.5" /> Delete Selected
           </Button>
           <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={() => setSelected(new Set())}>
@@ -376,8 +406,9 @@ export default function SchedulesPage() {
         </div>
       )}
 
+      {/* Schedule cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {schedules?.map((schedule) => (
+        {tabSchedules.map((schedule) => (
           <Card
             key={schedule.id}
             className={`border-border/50 shadow-sm hover:shadow-md transition-shadow relative ${selected.has(schedule.id) ? "ring-2 ring-primary border-primary/50" : ""}`}
@@ -395,6 +426,12 @@ export default function SchedulesPage() {
 
             <CardHeader className="pb-3 flex flex-row items-start justify-between bg-muted/20 border-b pr-10">
               <div>
+                <div className="flex items-center gap-2 mb-1">
+                  {schedule.type === "aptitude"
+                    ? <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200"><FlaskConical className="h-3 w-3" /> Aptitude</span>
+                    : <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200"><Users className="h-3 w-3" /> Interview</span>
+                  }
+                </div>
                 <CardTitle className="text-lg">{schedule.name}</CardTitle>
                 <div className="flex items-center text-sm text-muted-foreground mt-1 gap-4">
                   <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> {schedule.interviewDate}</span>
@@ -408,10 +445,12 @@ export default function SchedulesPage() {
                   <span className="text-muted-foreground flex items-center gap-2"><MapPin className="h-4 w-4" /> Venue</span>
                   <span className="font-medium text-right">{schedule.venue}<br /><span className="text-xs text-muted-foreground">Room: {schedule.room || "N/A"}</span></span>
                 </div>
-                <div className="flex justify-between items-center text-sm">
-                  <span className="text-muted-foreground flex items-center gap-2"><Users className="h-4 w-4" /> Panel</span>
-                  <span className="font-medium">{schedule.panel || "Unassigned"}</span>
-                </div>
+                {schedule.type !== "aptitude" && (
+                  <div className="flex justify-between items-center text-sm">
+                    <span className="text-muted-foreground flex items-center gap-2"><Users className="h-4 w-4" /> Panel</span>
+                    <span className="font-medium">{schedule.panel || "Unassigned"}</span>
+                  </div>
+                )}
                 <div className="flex justify-between items-center text-sm">
                   <span className="text-muted-foreground flex items-center gap-2"><Users className="h-4 w-4" /> Applicants</span>
                   <span className="font-bold bg-primary/10 text-primary px-2 py-0.5 rounded-full">{schedule.applicantCount || 0}</span>
@@ -433,12 +472,16 @@ export default function SchedulesPage() {
           </Card>
         ))}
 
-        {schedules?.length === 0 && (
+        {tabSchedules.length === 0 && (
           <div className="col-span-full py-12 text-center border-2 border-dashed rounded-lg bg-muted/5">
-            <Calendar className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-foreground">No schedules yet</h3>
-            <p className="text-muted-foreground mt-1 mb-4">Create your first interview schedule batch.</p>
-            <Button onClick={() => setShowCreate(true)}>Create Schedule</Button>
+            {activeTab === "aptitude"
+              ? <FlaskConical className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" />
+              : <Calendar className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" />}
+            <h3 className="text-lg font-medium text-foreground">
+              No {activeTab === "aptitude" ? "aptitude test" : "interview"} schedules yet
+            </h3>
+            <p className="text-muted-foreground mt-1 mb-4">Create your first schedule batch.</p>
+            <Button onClick={openCreate}>Create Schedule</Button>
           </div>
         )}
       </div>
@@ -460,15 +503,39 @@ export default function SchedulesPage() {
       {/* ── Create Schedule Dialog ── */}
       <Dialog open={showCreate} onOpenChange={setShowCreate}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>Create Interview Schedule</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Create Schedule</DialogTitle></DialogHeader>
           <form onSubmit={handleCreate} className="space-y-4 pt-2">
             <div className="grid grid-cols-2 gap-4">
+              {/* Type selector */}
+              <div className="col-span-2 space-y-1.5">
+                <Label>Schedule Type *</Label>
+                <div className="flex gap-2">
+                  {([
+                    { value: "interview", label: "Interview", icon: <Users className="h-4 w-4" /> },
+                    { value: "aptitude",  label: "Aptitude Test", icon: <FlaskConical className="h-4 w-4" /> },
+                  ] as const).map(opt => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setForm(f => ({ ...f, type: opt.value }))}
+                      className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md border text-sm font-medium transition-all ${
+                        form.type === opt.value
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-muted-foreground border-input hover:text-foreground"
+                      }`}
+                    >
+                      {opt.icon} {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="col-span-2 space-y-1.5">
                 <Label>Schedule Name *</Label>
-                <Input placeholder="e.g. Batch A — Morning" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+                <Input placeholder={form.type === "aptitude" ? "e.g. Aptitude Test — Batch A" : "e.g. Interview Batch A — Morning"} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
               </div>
               <div className="space-y-1.5">
-                <Label>Interview Date *</Label>
+                <Label>{form.type === "aptitude" ? "Test Date *" : "Interview Date *"}</Label>
                 <Input type="date" value={form.interviewDate} onChange={e => setForm(f => ({ ...f, interviewDate: e.target.value }))} />
               </div>
               <div className="space-y-1.5">
@@ -483,17 +550,26 @@ export default function SchedulesPage() {
                 <Label>Room (optional)</Label>
                 <Input placeholder="e.g. Room 1" value={form.room} onChange={e => setForm(f => ({ ...f, room: e.target.value }))} />
               </div>
-              <div className="space-y-1.5">
-                <Label>Panel</Label>
-                <Select value={form.panel} onValueChange={v => setForm(f => ({ ...f, panel: v }))}>
-                  <SelectTrigger><SelectValue placeholder="Select panel" /></SelectTrigger>
-                  <SelectContent>{PANELS.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
-              <div className="col-span-2 space-y-1.5">
-                <Label>Batch (optional)</Label>
-                <Input placeholder="e.g. Batch 1" value={form.batch} onChange={e => setForm(f => ({ ...f, batch: e.target.value }))} />
-              </div>
+              {form.type === "interview" ? (
+                <div className="space-y-1.5">
+                  <Label>Panel</Label>
+                  <Select value={form.panel} onValueChange={v => setForm(f => ({ ...f, panel: v }))}>
+                    <SelectTrigger><SelectValue placeholder="Select panel" /></SelectTrigger>
+                    <SelectContent>{PANELS.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <Label>Batch (optional)</Label>
+                  <Input placeholder="e.g. Batch 1" value={form.batch} onChange={e => setForm(f => ({ ...f, batch: e.target.value }))} />
+                </div>
+              )}
+              {form.type === "interview" && (
+                <div className="col-span-2 space-y-1.5">
+                  <Label>Batch (optional)</Label>
+                  <Input placeholder="e.g. Batch 1" value={form.batch} onChange={e => setForm(f => ({ ...f, batch: e.target.value }))} />
+                </div>
+              )}
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>

@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const schedulesTable = pgTable("schedules", {
   id: serial("id").primaryKey(),
+  type: text("type").notNull().default("interview"), // "interview" | "aptitude"
   name: text("name").notNull(),
   interviewDate: text("interview_date").notNull(),
   venue: text("venue").notNull(),
