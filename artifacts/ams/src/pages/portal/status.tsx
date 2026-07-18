@@ -240,9 +240,10 @@ export default function ApplicantPortal() {
                 </div>
               </CardHeader>
               <CardContent className="p-5 space-y-0">
-                <InfoRow label="Date"  value={withDay(settings?.aptitudeTestDate)} />
-                <InfoRow label="Time"  value={settings?.aptitudeTestTime} />
-                <InfoRow label="Venue" value={settings?.aptitudeTestVenue} />
+                <InfoRow label="Date"           value={withDay(settings?.aptitudeTestDate)} />
+                <InfoRow label="Reporting Time" value="2:00 PM" />
+                <InfoRow label="Time"           value={settings?.aptitudeTestTime} />
+                <InfoRow label="Venue"          value={settings?.aptitudeTestVenue} />
                 <Countdown dateStr={settings?.aptitudeTestDate} accent="amber" />
                 {settings?.aptitudeTestInstructions && (
                   <div className="mt-4 bg-amber-50 border border-amber-100 rounded-lg p-3 text-sm text-amber-900">
@@ -265,9 +266,10 @@ export default function ApplicantPortal() {
                 </div>
               </CardHeader>
               <CardContent className="p-5 space-y-0">
-                <InfoRow label="Date"  value={withDay(profile.interviewDate)} />
-                <InfoRow label="Venue" value="College of Nursing and Midwifery, Tanoso – Ahafo Region" />
-                <Countdown dateStr={profile.interviewDate} accent="red" />
+                <InfoRow label="Date"           value={withDay(settings?.interviewDate ?? profile.interviewDate)} />
+                <InfoRow label="Reporting Time" value={settings?.interviewReportingTime} />
+                <InfoRow label="Venue"          value="College of Nursing and Midwifery, Tanoso – Ahafo Region" />
+                <Countdown dateStr={settings?.interviewDate ?? profile.interviewDate} accent="red" />
                 {settings?.interviewInstructions && (
                   <div className="mt-4 bg-primary/5 border border-primary/10 rounded-lg p-3 text-sm">
                     <p className="font-semibold mb-1 flex items-center gap-2"><Info className="h-3.5 w-3.5 text-primary" /> Instructions</p>
