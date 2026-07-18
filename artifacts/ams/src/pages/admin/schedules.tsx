@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useListSchedules, useCreateSchedule, useDeleteSchedule, useAssignApplicantsToSchedule, useListApplicants, getListSchedulesQueryKey } from "@workspace/api-client-react/api"
+import { useListSchedules, useCreateSchedule, useDeleteSchedule, useAssignApplicantsToSchedule, getListSchedulesQueryKey } from "@workspace/api-client-react/api"
 import { useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
-import { Plus, Calendar, Clock, MapPin, Users, Trash2, UserPlus, Loader2 } from "lucide-react"
+import { Plus, Calendar, Clock, MapPin, Users, Trash2, UserPlus, Loader2, CheckSquare, Square } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 const PANELS = [
@@ -21,13 +21,13 @@ export default function SchedulesPage() {
   const { toast } = useToast()
   const { data: schedules } = useListSchedules()
 
-  // Create dialog state
   const [showCreate, setShowCreate] = React.useState(false)
   const [form, setForm] = React.useState({ name: "", interviewDate: "", venue: "", time: "", panel: "", room: "", batch: "" })
-
-  // Manage Applicants dialog state
   const [assignScheduleId, setAssignScheduleId] = React.useState<number | null>(null)
-  const [autoAssign, setAutoAssign] = React.useState(false)
+
+  // Selection state
+  const [selected, setSelected] = React.useState<Set<number>>(new Set())
+  const [showBulkConfirm, setShowBulkConfirm] = React.useState(false)
 
   const createSchedule = useCreateSchedule({
     mutation: {
@@ -64,8 +64,7 @@ export default function SchedulesPage() {
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.name || !form.interviewDate || !form.venue || !form.time) {
-      toast({ variant: "destructive", title: "Fill in all required fields" })
-      return
+      toast({ variant: "destructive", title: "Fill in all required fields" }); return
     }
     createSchedule.mutate({ data: form })
   }
@@ -75,6 +74,48 @@ export default function SchedulesPage() {
     assignApplicants.mutate({ id: assignScheduleId, data: { applicantIds: [], autoAssign: true } })
   }
 
+  // Selection helpers
+  const allIds = schedules?.map(s => s.id) ?? []
+  const allSelected = allIds.length > 0 && allIds.every(id => selected.has(id))
+  const someSelected = allIds.some(id => selected.has(id))
+
+  const toggleAll = () => {
+    setSelected(prev => {
+      const next = new Set(prev)
+      if (allSelected) { allIds.forEach(id => next.delete(id)) }
+      else { allIds.forEach(id => next.add(id)) }
+      return next
+    })
+  }
+
+  const toggleOne = (id: number, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setSelected(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  const handleBulkDelete = async () => {
+    const ids = [...selected]
+    setShowBulkConfirm(false)
+    let deleted = 0
+    for (const id of ids) {
+      try { await deleteSchedule.mutateAsync({ id }); deleted++ } catch {}
+    }
+    setSelected(new Set())
+    toast({ title: `${deleted} schedule${deleted !== 1 ? "s" : ""} deleted` })
+  }
+
+  const handleSingleDelete = (id: number, name: string, e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (confirm(`Delete schedule "${name}"? This cannot be undone.`)) {
+      deleteSchedule.mutate({ id })
+      setSelected(prev => { const next = new Set(prev); next.delete(id); return next })
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -82,15 +123,61 @@ export default function SchedulesPage() {
           <h1 className="text-3xl font-bold tracking-tight">Interview Schedules</h1>
           <p className="text-muted-foreground mt-1">Manage interview batches, panels, and venues.</p>
         </div>
-        <Button className="flex items-center gap-2" onClick={() => setShowCreate(true)}>
-          <Plus className="h-4 w-4" /> Create Schedule
-        </Button>
+        <div className="flex items-center gap-2">
+          {schedules && schedules.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex items-center gap-1.5 text-xs h-8"
+              onClick={toggleAll}
+            >
+              {allSelected
+                ? <><CheckSquare className="h-3.5 w-3.5 text-primary" /> Deselect All</>
+                : <><Square className="h-3.5 w-3.5" /> Select All</>}
+            </Button>
+          )}
+          <Button className="flex items-center gap-2" onClick={() => setShowCreate(true)}>
+            <Plus className="h-4 w-4" /> Create Schedule
+          </Button>
+        </div>
       </div>
+
+      {/* Bulk action bar */}
+      {selected.size > 0 && (
+        <div className="bg-destructive/5 border border-destructive/20 rounded-lg px-4 py-2.5 flex items-center gap-3">
+          <span className="text-sm font-semibold text-destructive">{selected.size} selected</span>
+          <Button
+            size="sm" variant="destructive"
+            className="h-7 text-xs flex items-center gap-1.5"
+            onClick={() => setShowBulkConfirm(true)}
+            disabled={deleteSchedule.isPending}
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Delete Selected
+          </Button>
+          <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={() => setSelected(new Set())}>
+            Clear selection
+          </Button>
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {schedules?.map((schedule) => (
-          <Card key={schedule.id} className="border-border/50 shadow-sm hover:shadow-md transition-shadow">
-            <CardHeader className="pb-3 flex flex-row items-start justify-between bg-muted/20 border-b">
+          <Card
+            key={schedule.id}
+            className={`border-border/50 shadow-sm hover:shadow-md transition-shadow relative ${selected.has(schedule.id) ? "ring-2 ring-primary border-primary/50" : ""}`}
+          >
+            {/* Checkbox overlay */}
+            <button
+              onClick={(e) => toggleOne(schedule.id, e)}
+              className="absolute top-3 right-3 z-10 h-5 w-5 flex items-center justify-center text-muted-foreground hover:text-primary transition-colors"
+              title="Select"
+            >
+              {selected.has(schedule.id)
+                ? <CheckSquare className="h-5 w-5 text-primary" />
+                : <Square className="h-5 w-5" />}
+            </button>
+
+            <CardHeader className="pb-3 flex flex-row items-start justify-between bg-muted/20 border-b pr-10">
               <div>
                 <CardTitle className="text-lg">{schedule.name}</CardTitle>
                 <div className="flex items-center text-sm text-muted-foreground mt-1 gap-4">
@@ -118,8 +205,11 @@ export default function SchedulesPage() {
                 <Button variant="outline" size="sm" className="w-full flex items-center gap-2" onClick={() => setAssignScheduleId(schedule.id)}>
                   <UserPlus className="h-4 w-4" /> Assign Applicants
                 </Button>
-                <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                  onClick={() => { if (confirm("Delete this schedule?")) deleteSchedule.mutate({ id: schedule.id }) }}>
+                <Button
+                  variant="ghost" size="icon"
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10 shrink-0"
+                  onClick={(e) => handleSingleDelete(schedule.id, schedule.name, e)}
+                >
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
@@ -137,12 +227,24 @@ export default function SchedulesPage() {
         )}
       </div>
 
+      {/* ── Bulk Delete Confirm ── */}
+      <Dialog open={showBulkConfirm} onOpenChange={setShowBulkConfirm}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader><DialogTitle className="text-destructive flex items-center gap-2"><Trash2 className="h-5 w-5" /> Delete {selected.size} Schedules?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">This will permanently delete {selected.size} schedule{selected.size !== 1 ? "s" : ""}. Applicants assigned to these schedules will be unscheduled. This cannot be undone.</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowBulkConfirm(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={handleBulkDelete} disabled={deleteSchedule.isPending}>
+              {deleteSchedule.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `Delete ${selected.size} Schedules`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* ── Create Schedule Dialog ── */}
       <Dialog open={showCreate} onOpenChange={setShowCreate}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Create Interview Schedule</DialogTitle>
-          </DialogHeader>
+          <DialogHeader><DialogTitle>Create Interview Schedule</DialogTitle></DialogHeader>
           <form onSubmit={handleCreate} className="space-y-4 pt-2">
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2 space-y-1.5">
@@ -169,9 +271,7 @@ export default function SchedulesPage() {
                 <Label>Panel</Label>
                 <Select value={form.panel} onValueChange={v => setForm(f => ({ ...f, panel: v }))}>
                   <SelectTrigger><SelectValue placeholder="Select panel" /></SelectTrigger>
-                  <SelectContent>
-                    {PANELS.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
-                  </SelectContent>
+                  <SelectContent>{PANELS.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="col-span-2 space-y-1.5">
@@ -192,9 +292,7 @@ export default function SchedulesPage() {
       {/* ── Assign Applicants Dialog ── */}
       <Dialog open={assignScheduleId !== null} onOpenChange={() => setAssignScheduleId(null)}>
         <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Assign Applicants</DialogTitle>
-          </DialogHeader>
+          <DialogHeader><DialogTitle>Assign Applicants</DialogTitle></DialogHeader>
           <div className="py-4 space-y-4">
             <p className="text-sm text-muted-foreground">
               Auto-assign will move all <strong>unscheduled applicants</strong> into this schedule batch.

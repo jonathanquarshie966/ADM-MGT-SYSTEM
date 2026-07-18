@@ -852,6 +852,19 @@ export const CancelAccommodationRequestResponse = zod.object({
 
 
 /**
+ * @summary Admin deletes an accommodation request
+ */
+export const DeleteAccommodationRequestParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteAccommodationRequestResponse = zod.object({
+  "success": zod.boolean(),
+  "message": zod.string().optional()
+})
+
+
+/**
  * @summary Admin updates hostel allocation / status
  */
 export const UpdateAccommodationRequestParams = zod.object({

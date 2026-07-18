@@ -839,6 +839,23 @@ paths:
                 $ref: "#/components/schemas/SuccessResponse"
 
   /accommodation/{id}:
+    delete:
+      operationId: deleteAccommodationRequest
+      tags: [accommodation]
+      summary: Admin deletes an accommodation request
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
     patch:
       operationId: updateAccommodationRequest
       tags: [accommodation]

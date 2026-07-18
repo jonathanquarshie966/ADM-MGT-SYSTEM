@@ -3,6 +3,7 @@ import {
   useListAccommodationRequests,
   useGetAccommodationSummary,
   useUpdateAccommodationRequest,
+  useDeleteAccommodationRequest,
   getListAccommodationRequestsQueryKey,
   getGetAccommodationSummaryQueryKey,
 } from "@workspace/api-client-react/api"
@@ -14,7 +15,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Search, BedDouble, Users, Loader2, Pencil, Download } from "lucide-react"
+import { Search, BedDouble, Loader2, Pencil, Download, Trash2, CheckSquare, Square } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 const STATUS_BADGE: Record<string, string> = {
@@ -32,9 +33,11 @@ export default function AccommodationPage() {
   const queryClient = useQueryClient()
   const { toast } = useToast()
 
-  const [search, setSearch]     = React.useState("")
+  const [search, setSearch]       = React.useState("")
   const [programme, setProgramme] = React.useState("all")
-  const [gender, setGender]     = React.useState("all")
+  const [gender, setGender]       = React.useState("all")
+  const [selected, setSelected]   = React.useState<Set<number>>(new Set())
+  const [showBulkConfirm, setShowBulkConfirm] = React.useState(false)
 
   const { data: summary } = useGetAccommodationSummary()
   const { data: requests, isLoading } = useListAccommodationRequests({
@@ -43,7 +46,7 @@ export default function AccommodationPage() {
     gender:     gender    !== "all" ? gender    : undefined,
   })
 
-  const [editReq, setEditReq]   = React.useState<AccommodationRequest | null>(null)
+  const [editReq, setEditReq]     = React.useState<AccommodationRequest | null>(null)
   const [allotForm, setAllotForm] = React.useState({
     hostelName: "", block: "", roomNumber: "", bedNumber: "",
     allocationStatus: "pending" as "pending" | "approved" | "allocated" | "declined",
@@ -60,6 +63,57 @@ export default function AccommodationPage() {
       onError: (e: any) => toast({ variant: "destructive", title: "Error", description: e?.data?.error }),
     },
   })
+
+  const deleteReq = useDeleteAccommodationRequest({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListAccommodationRequestsQueryKey() })
+        queryClient.invalidateQueries({ queryKey: getGetAccommodationSummaryQueryKey() })
+        toast({ title: "Request deleted" })
+      },
+      onError: (e: any) => toast({ variant: "destructive", title: "Error", description: e?.data?.error }),
+    },
+  })
+
+  // Selection helpers
+  const allIds = requests?.map(r => r.id) ?? []
+  const allSelected = allIds.length > 0 && allIds.every(id => selected.has(id))
+  const someSelected = allIds.some(id => selected.has(id))
+
+  const toggleAll = () => {
+    setSelected(prev => {
+      const next = new Set(prev)
+      if (allSelected) { allIds.forEach(id => next.delete(id)) }
+      else { allIds.forEach(id => next.add(id)) }
+      return next
+    })
+  }
+
+  const toggleOne = (id: number) => {
+    setSelected(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  const handleBulkDelete = async () => {
+    const ids = [...selected]
+    setShowBulkConfirm(false)
+    let deleted = 0
+    for (const id of ids) {
+      try { await deleteReq.mutateAsync({ id }); deleted++ } catch {}
+    }
+    setSelected(new Set())
+    toast({ title: `${deleted} request${deleted !== 1 ? "s" : ""} deleted` })
+  }
+
+  const handleSingleDelete = (r: AccommodationRequest) => {
+    if (confirm(`Delete accommodation request for "${r.name}"? This cannot be undone.`)) {
+      deleteReq.mutate({ id: r.id })
+      setSelected(prev => { const next = new Set(prev); next.delete(r.id); return next })
+    }
+  }
 
   const openEdit = (r: AccommodationRequest) => {
     setEditReq(r)
@@ -173,6 +227,24 @@ export default function AccommodationPage() {
           </Select>
         </div>
 
+        {/* Bulk action bar */}
+        {selected.size > 0 && (
+          <div className="px-4 py-2.5 bg-destructive/5 border-b border-destructive/20 flex items-center gap-3">
+            <span className="text-sm font-semibold text-destructive">{selected.size} selected</span>
+            <Button
+              size="sm" variant="destructive"
+              className="h-7 text-xs flex items-center gap-1.5"
+              onClick={() => setShowBulkConfirm(true)}
+              disabled={deleteReq.isPending}
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Delete Selected
+            </Button>
+            <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={() => setSelected(new Set())}>
+              Clear selection
+            </Button>
+          </div>
+        )}
+
         <div className="relative">
           {isLoading && (
             <div className="absolute inset-0 z-10 bg-background/50 flex items-center justify-center min-h-[200px]">
@@ -182,6 +254,15 @@ export default function AccommodationPage() {
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50">
+                <TableHead className="w-10">
+                  <button onClick={toggleAll} className="flex items-center justify-center h-4 w-4 text-muted-foreground hover:text-foreground transition-colors">
+                    {allSelected
+                      ? <CheckSquare className="h-4 w-4 text-primary" />
+                      : someSelected
+                        ? <CheckSquare className="h-4 w-4 text-primary/50" />
+                        : <Square className="h-4 w-4" />}
+                  </button>
+                </TableHead>
                 <TableHead>Applicant</TableHead>
                 <TableHead>Programme</TableHead>
                 <TableHead>Gender</TableHead>
@@ -189,19 +270,24 @@ export default function AccommodationPage() {
                 <TableHead>Interview Date</TableHead>
                 <TableHead>Arrival Date</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {!isLoading && requests?.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
+                  <TableCell colSpan={9} className="h-32 text-center text-muted-foreground">
                     No accommodation requests yet.
                   </TableCell>
                 </TableRow>
               )}
               {requests?.map(r => (
-                <TableRow key={r.id}>
+                <TableRow key={r.id} className={`group ${selected.has(r.id) ? "bg-primary/5" : ""}`}>
+                  <TableCell onClick={() => toggleOne(r.id)} className="cursor-pointer">
+                    {selected.has(r.id)
+                      ? <CheckSquare className="h-4 w-4 text-primary" />
+                      : <Square className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />}
+                  </TableCell>
                   <TableCell>
                     <div className="font-medium">{r.name}</div>
                     <div className="text-xs font-mono text-muted-foreground">{r.mohPin}</div>
@@ -224,9 +310,18 @@ export default function AccommodationPage() {
                     )}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="outline" size="sm" className="flex items-center gap-1" onClick={() => openEdit(r)}>
-                      <Pencil className="h-3.5 w-3.5" /> Allocate
-                    </Button>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <Button variant="outline" size="sm" className="flex items-center gap-1" onClick={() => openEdit(r)}>
+                        <Pencil className="h-3.5 w-3.5" /> Allocate
+                      </Button>
+                      <Button
+                        variant="ghost" size="icon"
+                        className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={() => handleSingleDelete(r)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -234,6 +329,20 @@ export default function AccommodationPage() {
           </Table>
         </div>
       </div>
+
+      {/* ── Bulk Delete Confirm ── */}
+      <Dialog open={showBulkConfirm} onOpenChange={setShowBulkConfirm}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader><DialogTitle className="text-destructive flex items-center gap-2"><Trash2 className="h-5 w-5" /> Delete {selected.size} Requests?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">This will permanently delete {selected.size} accommodation request{selected.size !== 1 ? "s" : ""}. This cannot be undone.</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowBulkConfirm(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={handleBulkDelete} disabled={deleteReq.isPending}>
+              {deleteReq.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `Delete ${selected.size} Requests`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* ── Allocate Dialog ── */}
       <Dialog open={editReq !== null} onOpenChange={() => setEditReq(null)}>

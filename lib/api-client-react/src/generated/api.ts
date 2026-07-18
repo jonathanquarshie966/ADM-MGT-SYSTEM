@@ -3177,6 +3177,77 @@ export const useCancelAccommodationRequest = <TError = ErrorType<unknown>,
       return useMutation(getCancelAccommodationRequestMutationOptions(options));
     }
 
+export const getDeleteAccommodationRequestUrl = (id: number,) => {
+
+
+
+
+  return `/api/accommodation/${id}`
+}
+
+/**
+ * @summary Admin deletes an accommodation request
+ */
+export const deleteAccommodationRequest = async (id: number, options?: RequestInit): Promise<SuccessResponse> => {
+
+  return customFetch<SuccessResponse>(getDeleteAccommodationRequestUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteAccommodationRequestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAccommodationRequest>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAccommodationRequest>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteAccommodationRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAccommodationRequest>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteAccommodationRequest(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAccommodationRequestMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAccommodationRequest>>>
+
+    export type DeleteAccommodationRequestMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Admin deletes an accommodation request
+ */
+export const useDeleteAccommodationRequest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAccommodationRequest>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAccommodationRequest>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteAccommodationRequestMutationOptions(options));
+    }
+
 export const getUpdateAccommodationRequestUrl = (id: number,) => {
 
 

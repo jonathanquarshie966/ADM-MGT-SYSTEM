@@ -1,7 +1,7 @@
 import * as React from "react"
-import { Search, Download, Plus, FileSpreadsheet, Loader2, X } from "lucide-react"
+import { Search, Download, Plus, FileSpreadsheet, Loader2, Trash2, CheckSquare, Square } from "lucide-react"
 import {
-  useListApplicants, useCreateApplicant, useImportApplicants,
+  useListApplicants, useCreateApplicant, useImportApplicants, useDeleteApplicant,
   getListApplicantsQueryKey,
 } from "@workspace/api-client-react/api"
 import { Link } from "wouter"
@@ -45,6 +45,10 @@ export default function ApplicantsPage() {
   const queryClient = useQueryClient()
   const { toast } = useToast()
 
+  // Selection state
+  const [selected, setSelected] = React.useState<Set<number>>(new Set())
+  const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = React.useState(false)
+
   React.useEffect(() => {
     const t = setTimeout(() => { setDebouncedSearch(search); setPage(1) }, 500)
     return () => clearTimeout(t)
@@ -77,6 +81,16 @@ export default function ApplicantsPage() {
     },
   })
 
+  const deleteApplicant = useDeleteApplicant({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListApplicantsQueryKey() })
+        toast({ title: "Applicant deleted" })
+      },
+      onError: (e: any) => toast({ variant: "destructive", title: "Error", description: e?.data?.error || "Failed to delete" }),
+    },
+  })
+
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.mohPin || !form.surname || !form.firstName || !form.programme) {
@@ -103,6 +117,46 @@ export default function ApplicantsPage() {
     }).filter(r => r.mohPin && r.surname)
     if (rows.length === 0) { toast({ variant: "destructive", title: "No valid rows found in the data" }); return }
     importApplicants.mutate({ data: { applicants: rows } })
+  }
+
+  // Selection helpers
+  const pageIds = data?.data?.map(a => a.id) ?? []
+  const allOnPageSelected = pageIds.length > 0 && pageIds.every(id => selected.has(id))
+  const someOnPageSelected = pageIds.some(id => selected.has(id))
+
+  const toggleAll = () => {
+    setSelected(prev => {
+      const next = new Set(prev)
+      if (allOnPageSelected) { pageIds.forEach(id => next.delete(id)) }
+      else { pageIds.forEach(id => next.add(id)) }
+      return next
+    })
+  }
+
+  const toggleOne = (id: number) => {
+    setSelected(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  const handleBulkDelete = async () => {
+    const ids = [...selected]
+    setShowBulkDeleteConfirm(false)
+    let deleted = 0
+    for (const id of ids) {
+      try { await deleteApplicant.mutateAsync({ id }); deleted++ } catch {}
+    }
+    setSelected(new Set())
+    toast({ title: `${deleted} applicant${deleted !== 1 ? "s" : ""} deleted` })
+  }
+
+  const handleSingleDelete = (id: number, name: string) => {
+    if (confirm(`Delete "${name}"? This cannot be undone.`)) {
+      deleteApplicant.mutate({ id })
+      setSelected(prev => { const next = new Set(prev); next.delete(id); return next })
+    }
   }
 
   return (
@@ -137,6 +191,24 @@ export default function ApplicantsPage() {
           </Select>
         </div>
 
+        {/* Bulk action bar */}
+        {selected.size > 0 && (
+          <div className="px-4 py-2.5 bg-destructive/5 border-b border-destructive/20 flex items-center gap-3">
+            <span className="text-sm font-semibold text-destructive">{selected.size} selected</span>
+            <Button
+              size="sm" variant="destructive"
+              className="h-7 text-xs flex items-center gap-1.5"
+              onClick={() => setShowBulkDeleteConfirm(true)}
+              disabled={deleteApplicant.isPending}
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Delete Selected
+            </Button>
+            <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={() => setSelected(new Set())}>
+              Clear selection
+            </Button>
+          </div>
+        )}
+
         <div className="relative">
           {isLoading && (
             <div className="absolute inset-0 z-10 bg-background/50 flex items-center justify-center min-h-[200px]">
@@ -146,20 +218,34 @@ export default function ApplicantsPage() {
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50 hover:bg-muted/50">
+                <TableHead className="w-10">
+                  <button onClick={toggleAll} className="flex items-center justify-center h-4 w-4 text-muted-foreground hover:text-foreground transition-colors">
+                    {allOnPageSelected
+                      ? <CheckSquare className="h-4 w-4 text-primary" />
+                      : someOnPageSelected
+                        ? <CheckSquare className="h-4 w-4 text-primary/50" />
+                        : <Square className="h-4 w-4" />}
+                  </button>
+                </TableHead>
                 <TableHead>Applicant</TableHead>
                 <TableHead>MOH PIN</TableHead>
                 <TableHead>Programme</TableHead>
                 <TableHead>Gender</TableHead>
                 <TableHead>Interview Date</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data?.data?.length === 0 ? (
-                <TableRow><TableCell colSpan={7} className="h-32 text-center text-muted-foreground">No applicants found.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="h-32 text-center text-muted-foreground">No applicants found.</TableCell></TableRow>
               ) : data?.data?.map((a) => (
-                <TableRow key={a.id} className="group">
+                <TableRow key={a.id} className={`group ${selected.has(a.id) ? "bg-primary/5" : ""}`}>
+                  <TableCell onClick={e => { e.stopPropagation(); toggleOne(a.id) }} className="cursor-pointer">
+                    {selected.has(a.id)
+                      ? <CheckSquare className="h-4 w-4 text-primary" />
+                      : <Square className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />}
+                  </TableCell>
                   <TableCell>
                     <div className="font-medium">{a.surname}, {a.firstName}</div>
                     <div className="text-xs text-muted-foreground">{a.phoneNumber || "No phone"}</div>
@@ -176,7 +262,18 @@ export default function ApplicantsPage() {
                     <Badge variant={(STATUS_COLORS[a.status] || "outline") as any} className="whitespace-nowrap font-medium">{a.status}</Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Link href={`/admin/applicants/${a.id}`} className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium border border-input bg-background hover:bg-accent h-9 px-3 transition-colors">View</Link>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <Link href={`/admin/applicants/${a.id}`} className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium border border-input bg-background hover:bg-accent h-8 px-3 transition-colors">
+                        View
+                      </Link>
+                      <Button
+                        variant="ghost" size="icon"
+                        className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={() => handleSingleDelete(a.id, `${a.surname}, ${a.firstName}`)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -188,6 +285,7 @@ export default function ApplicantsPage() {
           <div className="p-4 border-t flex items-center justify-between bg-muted/10">
             <div className="text-sm text-muted-foreground">
               Showing {(page - 1) * 10 + 1}–{Math.min(page * 10, data.total)} of {data.total}
+              {selected.size > 0 && <span className="ml-2 text-primary font-medium">· {selected.size} selected</span>}
             </div>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Previous</Button>
@@ -196,6 +294,20 @@ export default function ApplicantsPage() {
           </div>
         )}
       </div>
+
+      {/* ── Bulk Delete Confirm ── */}
+      <Dialog open={showBulkDeleteConfirm} onOpenChange={setShowBulkDeleteConfirm}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader><DialogTitle className="text-destructive flex items-center gap-2"><Trash2 className="h-5 w-5" /> Delete {selected.size} Applicants?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">This will permanently delete {selected.size} applicant record{selected.size !== 1 ? "s" : ""} and all associated scores. This cannot be undone.</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowBulkDeleteConfirm(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={handleBulkDelete} disabled={deleteApplicant.isPending}>
+              {deleteApplicant.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `Delete ${selected.size} Applicants`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* ── New Applicant Dialog ── */}
       <Dialog open={showNew} onOpenChange={setShowNew}>

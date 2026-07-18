@@ -161,6 +161,19 @@ router.get("/accommodation/summary", requireAuth, requireAdmin, async (req, res)
   res.json({ total, male, female, byProgramme, byDate });
 });
 
+// DELETE /accommodation/:id — admin removes a request
+router.delete("/accommodation/:id", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id as string, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [existing] = await db.select({ id: accommodationRequestsTable.id }).from(accommodationRequestsTable).where(eq(accommodationRequestsTable.id, id)).limit(1);
+  if (!existing) { res.status(404).json({ error: "Request not found" }); return; }
+
+  await db.delete(accommodationRequestsTable).where(eq(accommodationRequestsTable.id, id));
+  await logAudit("DELETE_ACCOMMODATION", actorName(req.user), `Admin deleted accommodation request id ${id}`, "accommodation", id);
+  res.json({ success: true });
+});
+
 // PATCH /accommodation/:id — admin updates status / hostel allocation
 router.patch("/accommodation/:id", requireAuth, requireAdmin, async (req, res): Promise<void> => {
   const id = parseInt(req.params.id as string, 10);
