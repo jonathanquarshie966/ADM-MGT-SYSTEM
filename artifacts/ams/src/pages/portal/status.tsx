@@ -53,6 +53,68 @@ function withDay(dateStr?: string | null): string | null | undefined {
   return d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
 }
 
+/** Live countdown to midnight of the target date. */
+function Countdown({ dateStr, accent = "red" }: { dateStr?: string | null; accent?: "red" | "amber" }) {
+  const [, tick] = React.useReducer(n => n + 1, 0)
+
+  React.useEffect(() => {
+    const id = setInterval(() => tick(), 1000)
+    return () => clearInterval(id)
+  }, [])
+
+  if (!dateStr) return null
+  const target = new Date(dateStr + "T00:00:00")
+  if (isNaN(target.getTime())) return null
+
+  const now = new Date()
+  const diff = target.getTime() - now.getTime()
+
+  const colorCls = accent === "amber"
+    ? "bg-amber-50 border-amber-300 text-amber-800"
+    : "bg-red-50 border-red-300 text-red-700"
+  const numCls  = accent === "amber" ? "text-amber-900" : "text-red-600"
+
+  if (diff <= 0) {
+    const past = Math.abs(diff) < 86_400_000
+    return (
+      <div className={`mt-3 flex items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold ${colorCls}`}>
+        {past ? "🎯 Today is the day! Best of luck." : "This date has passed."}
+      </div>
+    )
+  }
+
+  const days    = Math.floor(diff / 86_400_000)
+  const hours   = Math.floor((diff % 86_400_000) / 3_600_000)
+  const minutes = Math.floor((diff % 3_600_000)  /    60_000)
+  const seconds = Math.floor((diff %    60_000)  /     1_000)
+
+  const Unit = ({ n, label }: { n: number; label: string }) => (
+    <div className="flex flex-col items-center min-w-[44px]">
+      <span className={`text-2xl font-black tabular-nums leading-none ${numCls}`}>
+        {String(n).padStart(2, "0")}
+      </span>
+      <span className="text-[10px] uppercase tracking-widest mt-0.5 font-medium opacity-70">{label}</span>
+    </div>
+  )
+
+  return (
+    <div className={`mt-3 rounded-lg border px-4 py-3 ${colorCls}`}>
+      <p className="text-[11px] uppercase tracking-widest font-semibold text-center mb-2 opacity-60">
+        Countdown
+      </p>
+      <div className="flex items-start justify-center gap-1">
+        <Unit n={days}    label="Days"  />
+        <span className={`text-xl font-black leading-none mt-0.5 ${numCls}`}>:</span>
+        <Unit n={hours}   label="Hrs"   />
+        <span className={`text-xl font-black leading-none mt-0.5 ${numCls}`}>:</span>
+        <Unit n={minutes} label="Min"   />
+        <span className={`text-xl font-black leading-none mt-0.5 ${numCls}`}>:</span>
+        <Unit n={seconds} label="Sec"   />
+      </div>
+    </div>
+  )
+}
+
 export default function ApplicantPortal() {
   const { user, logout } = useAuth()
   const [, setLocation] = useLocation()
@@ -181,6 +243,7 @@ export default function ApplicantPortal() {
                 <InfoRow label="Date"  value={withDay(settings?.aptitudeTestDate)} />
                 <InfoRow label="Time"  value={settings?.aptitudeTestTime} />
                 <InfoRow label="Venue" value={settings?.aptitudeTestVenue} />
+                <Countdown dateStr={settings?.aptitudeTestDate} accent="amber" />
                 {settings?.aptitudeTestInstructions && (
                   <div className="mt-4 bg-amber-50 border border-amber-100 rounded-lg p-3 text-sm text-amber-900">
                     <p className="font-semibold mb-1 flex items-center gap-1"><Info className="h-3.5 w-3.5" /> Instructions</p>
@@ -204,6 +267,7 @@ export default function ApplicantPortal() {
               <CardContent className="p-5 space-y-0">
                 <InfoRow label="Date"  value={withDay(profile.interviewDate)} />
                 <InfoRow label="Venue" value="College of Nursing and Midwifery, Tanoso – Ahafo Region" />
+                <Countdown dateStr={profile.interviewDate} accent="red" />
                 {settings?.interviewInstructions && (
                   <div className="mt-4 bg-primary/5 border border-primary/10 rounded-lg p-3 text-sm">
                     <p className="font-semibold mb-1 flex items-center gap-2"><Info className="h-3.5 w-3.5 text-primary" /> Instructions</p>
