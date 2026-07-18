@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import bcrypt from "bcryptjs";
-import { db, usersTable } from "@workspace/db";
+import { db, usersTable, applicantsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { signToken, requireAuth } from "../middlewares/auth";
 import { logAudit } from "../lib/audit";
@@ -8,13 +8,44 @@ import { logAudit } from "../lib/audit";
 const router: IRouter = Router();
 
 router.post("/auth/login", async (req, res): Promise<void> => {
-  const { identifier, password = "" } = req.body as { identifier: string; password?: string };
+  const { identifier, password = "", role } = req.body as {
+    identifier: string;
+    password?: string;
+    role?: string;
+  };
   if (!identifier) {
     res.status(400).json({ error: "Missing identifier" });
     return;
   }
 
-  // Accept email or username as identifier
+  // ── Applicant login: MOH PIN + Serial Number ──────────────────────────────
+  if (role === "applicant") {
+    const [applicant] = await db
+      .select()
+      .from(applicantsTable)
+      .where(eq(applicantsTable.mohPin, identifier.trim().toUpperCase()))
+      .limit(1);
+
+    if (!applicant || applicant.serialNumber !== password.trim()) {
+      res.status(401).json({ error: "Invalid MOH PIN or Serial Number" });
+      return;
+    }
+
+    const authUser = {
+      id: applicant.id,
+      username: applicant.mohPin,
+      name: `${applicant.firstName} ${applicant.surname}`,
+      role: "applicant" as const,
+      email: null,
+    };
+
+    const token = signToken(authUser);
+    await logAudit("LOGIN", authUser.name, "Applicant logged in via MOH PIN + Serial Number", "user", applicant.id);
+    res.json({ token, user: authUser });
+    return;
+  }
+
+  // ── Staff login: username / email + password ───────────────────────────────
   const { or } = await import("drizzle-orm");
   const [user] = await db
     .select()
@@ -40,9 +71,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   };
 
   const token = signToken(authUser);
-
   await logAudit("LOGIN", user.name, `User logged in with role ${user.role}`, "user", user.id);
-
   res.json({ token, user: authUser });
 });
 

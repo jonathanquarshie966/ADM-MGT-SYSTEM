@@ -33,10 +33,10 @@ const panelSchema = z.object({
   password: z.string().min(1, "Password is required"),
 })
 
-// Applicants — MOH PIN + password
+// Applicants — MOH PIN + Serial Number
 const applicantSchema = z.object({
   identifier: z.string().min(1, "MOH PIN is required"),
-  password: z.string().min(1, "Password is required"),
+  password: z.string().min(1, "Serial Number is required"),
 })
 
 export default function LoginPage() {
@@ -302,11 +302,11 @@ export default function LoginPage() {
                         name="password"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Password</FormLabel>
+                            <FormLabel>Serial Number</FormLabel>
                             <FormControl>
                               <Input
                                 type="password"
-                                placeholder="••••••••"
+                                placeholder="Enter your serial number"
                                 autoComplete="current-password"
                                 {...field}
                                 className="bg-background h-11"
