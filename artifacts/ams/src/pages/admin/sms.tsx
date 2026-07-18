@@ -231,8 +231,10 @@ export default function SmsPage() {
                   <SelectTrigger className="bg-background"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Programmes</SelectItem>
-                    <SelectItem value="BSc Nursing">BSc Nursing</SelectItem>
-                    <SelectItem value="Diploma in Midwifery">Diploma in Midwifery</SelectItem>
+                    <SelectItem value="Registered General Nursing">Registered General Nursing</SelectItem>
+                    <SelectItem value="Registered Public Health Nursing">Registered Public Health Nursing</SelectItem>
+                    <SelectItem value="Registered Midwifery">Registered Midwifery</SelectItem>
+                    <SelectItem value="Registered Nurse Assistant Preventive">Registered Nurse Assistant Preventive</SelectItem>
                   </SelectContent>
                 </Select>
               )}

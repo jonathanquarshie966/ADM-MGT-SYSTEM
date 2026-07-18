@@ -15,7 +15,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { useToast } from "@/hooks/use-toast"
 
-const PROGRAMMES = ["General Nursing", "Midwifery", "Community Health", "Mental Health"]
+const PROGRAMMES = [
+  "Registered General Nursing",
+  "Registered Public Health Nursing",
+  "Registered Midwifery",
+  "Registered Nurse Assistant Preventive",
+]
 const STATUSES = ["Application Submitted","Under Review","Invited for Interview","Interview Completed","Shortlisted","Not Selected"]
 
 const STATUS_COLORS: Record<string, string> = {
@@ -113,7 +118,7 @@ export default function ApplicantsPage() {
     const dataLines = hasHeader ? lines.slice(1) : lines
     const rows = dataLines.map(line => {
       const [mohPin, serialNumber, surname, firstName, gender, dateOfBirth, programme, phoneNumber, region] = line.split(",").map(s => s.trim().replace(/^"|"$/g, ""))
-      return { mohPin, serialNumber, surname, firstName, gender: (gender as "Male"|"Female") || "Female", dateOfBirth: dateOfBirth || "", programme: programme || "General Nursing", phoneNumber, region }
+      return { mohPin, serialNumber, surname, firstName, gender: (gender as "Male"|"Female") || "Female", dateOfBirth: dateOfBirth || "", programme: programme || "Registered General Nursing", phoneNumber, region }
     }).filter(r => r.mohPin && r.surname)
     if (rows.length === 0) { toast({ variant: "destructive", title: "No valid rows found in the data" }); return }
     importApplicants.mutate({ data: { applicants: rows } })
@@ -391,7 +396,7 @@ export default function ApplicantsPage() {
               <Label>Or paste CSV data directly</Label>
               <textarea
                 className="w-full h-40 rounded-md border border-input bg-background px-3 py-2 text-sm font-mono resize-y placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                placeholder={"MOH001010,SN-100010,Boateng,Akua,Female,1998-05-12,General Nursing,0244123456,Ashanti\nMOH001011,SN-100011,Mensah,Kofi,Male,1999-03-08,Midwifery,0201234567,Western"}
+                placeholder={"MOH001010,SN-100010,Boateng,Akua,Female,1998-05-12,Registered General Nursing,0244123456,Ashanti\nMOH001011,SN-100011,Mensah,Kofi,Male,1999-03-08,Registered Midwifery,0201234567,Western"}
                 value={importRows}
                 onChange={e => setImportRows(e.target.value)}
               />
