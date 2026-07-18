@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
-import { db, accommodationRequestsTable, applicantsTable, aptitudeScoresTable } from "@workspace/db";
-import { eq, ilike, and, count, sql } from "drizzle-orm";
-import { requireAuth, requireAdmin } from "../middlewares/auth";
+import { db, accommodationRequestsTable, applicantsTable } from "@workspace/db";
+import { eq, ilike, and } from "drizzle-orm";
+import { requireAuth, requireAdmin, requireAccommodation } from "../middlewares/auth";
 import { logAudit, actorName } from "../lib/audit";
 
 const router: IRouter = Router();
@@ -125,8 +125,8 @@ router.get("/accommodation/my", requireAuth, async (req, res): Promise<void> => 
   res.json(request ? safeReq(request) : null);
 });
 
-// GET /accommodation — admin lists all requests
-router.get("/accommodation", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+// GET /accommodation — admin OR accommodation role lists all requests
+router.get("/accommodation", requireAuth, requireAccommodation, async (req, res): Promise<void> => {
   const { search, programme, gender, interviewDate } = req.query as Record<string, string>;
 
   let query = db.select().from(accommodationRequestsTable).$dynamic();
@@ -143,8 +143,8 @@ router.get("/accommodation", requireAuth, requireAdmin, async (req, res): Promis
   res.json(rows.map(safeReq));
 });
 
-// GET /accommodation/summary — admin dashboard summary
-router.get("/accommodation/summary", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+// GET /accommodation/summary — admin OR accommodation role
+router.get("/accommodation/summary", requireAuth, requireAccommodation, async (req, res): Promise<void> => {
   const rows = await db.select().from(accommodationRequestsTable);
   const total = rows.length;
   const male = rows.filter(r => r.gender === "Male").length;
@@ -161,7 +161,7 @@ router.get("/accommodation/summary", requireAuth, requireAdmin, async (req, res)
   res.json({ total, male, female, byProgramme, byDate });
 });
 
-// DELETE /accommodation/:id — admin removes a request
+// DELETE /accommodation/:id — admin only
 router.delete("/accommodation/:id", requireAuth, requireAdmin, async (req, res): Promise<void> => {
   const id = parseInt(req.params.id as string, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -174,8 +174,8 @@ router.delete("/accommodation/:id", requireAuth, requireAdmin, async (req, res):
   res.json({ success: true });
 });
 
-// PATCH /accommodation/:id — admin updates status / hostel allocation
-router.patch("/accommodation/:id", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+// PATCH /accommodation/:id — admin OR accommodation role updates hostel allocation
+router.patch("/accommodation/:id", requireAuth, requireAccommodation, async (req, res): Promise<void> => {
   const id = parseInt(req.params.id as string, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -205,7 +205,7 @@ router.patch("/accommodation/:id", requireAuth, requireAdmin, async (req, res): 
     .where(eq(accommodationRequestsTable.id, id))
     .returning();
 
-  await logAudit("UPDATE_ACCOMMODATION_ADMIN", actorName(req.user), `Admin updated accommodation id ${id}: status=${allocationStatus ?? "unchanged"}`, "accommodation", id);
+  await logAudit("UPDATE_ACCOMMODATION_ADMIN", actorName(req.user), `Updated accommodation id ${id}: status=${allocationStatus ?? "unchanged"}`, "accommodation", id);
   res.json(safeReq(updated));
 });
 

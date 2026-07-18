@@ -41,6 +41,10 @@ const INTERVIEWER_LINKS = [
   { href: "/interviewer/applicants", label: "Assigned Applicants", icon: Users },
 ]
 
+const ACCOMMODATION_LINKS = [
+  { href: "/accommodation/requests", label: "Accommodation",      icon: BedDouble },
+]
+
 export default function AppLayout({
   children,
   requiredRole,
@@ -73,19 +77,42 @@ export default function AppLayout({
 
   // Role-based guard
   if (requiredRole) {
-    const isAdmin       = user.role === "admin"
-    const isInterviewer = user.role.startsWith("interviewer")
+    const isAdmin         = user.role === "admin"
+    const isInterviewer   = user.role.startsWith("interviewer")
+    const isAccommodation = user.role === "accommodation"
+
     if (requiredRole === "admin" && !isAdmin) {
-      setLocation(isInterviewer ? "/interviewer/dashboard" : "/login")
+      if (isInterviewer) setLocation("/interviewer/dashboard")
+      else if (isAccommodation) setLocation("/accommodation/requests")
+      else setLocation("/login")
       return null
     }
     if (requiredRole === "interviewer" && !isInterviewer) {
-      setLocation(isAdmin ? "/admin/dashboard" : "/login")
+      if (isAdmin) setLocation("/admin/dashboard")
+      else if (isAccommodation) setLocation("/accommodation/requests")
+      else setLocation("/login")
+      return null
+    }
+    if (requiredRole === "accommodation" && !isAccommodation && !isAdmin) {
+      if (isInterviewer) setLocation("/interviewer/dashboard")
+      else setLocation("/login")
       return null
     }
   }
 
-  const links = user.role === "admin" ? ADMIN_LINKS : INTERVIEWER_LINKS
+  const links =
+    user.role === "admin"
+      ? ADMIN_LINKS
+      : user.role === "accommodation"
+        ? ACCOMMODATION_LINKS
+        : INTERVIEWER_LINKS
+
+  const sectionLabel =
+    user.role === "admin"
+      ? "Administration"
+      : user.role === "accommodation"
+        ? "Accommodation"
+        : "Interviewer"
 
   return (
     <div className="flex h-screen w-full bg-accent/30 overflow-hidden">
@@ -118,7 +145,7 @@ export default function AppLayout({
           <div className="px-4 mb-3">
             <p className="text-[10px] font-semibold uppercase tracking-widest"
                style={{ color: "hsl(43 90% 55%)" }}>
-              {user.role === "admin" ? "Administration" : "Interviewer"}
+              {sectionLabel}
             </p>
           </div>
           <nav className="space-y-0.5 px-2">

@@ -82,6 +82,9 @@ function App() {
           <ProtectedRoute path="/interviewer/dashboard" component={InterviewerDashboard} role="interviewer" />
           <ProtectedRoute path="/interviewer/applicants" component={AssignedApplicantsPage} role="interviewer" />
           <ProtectedRoute path="/interviewer/applicants/:id/score" component={AssessmentFormPage} role="interviewer" />
+
+          {/* Accommodation Manager Routes */}
+          <ProtectedRoute path="/accommodation/requests" component={AccommodationPage} role="accommodation" />
           
           {/* Applicant Portal */}
           <Route path="/portal/status">

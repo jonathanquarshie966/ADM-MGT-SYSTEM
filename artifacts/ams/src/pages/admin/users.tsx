@@ -22,6 +22,7 @@ const ROLES = [
   { value: "interviewer_a", label: "Panel A" },
   { value: "interviewer_b", label: "Panel B" },
   { value: "interviewer_c", label: "Panel C" },
+  { value: "accommodation", label: "Accommodation" },
 ]
 
 const ROLE_COLORS: Record<string, string> = {
@@ -29,6 +30,7 @@ const ROLE_COLORS: Record<string, string> = {
   interviewer_a: "bg-blue-50 text-blue-700 border-blue-200",
   interviewer_b: "bg-purple-50 text-purple-700 border-purple-200",
   interviewer_c: "bg-amber-50 text-amber-700 border-amber-200",
+  accommodation: "bg-teal-50 text-teal-700 border-teal-200",
 }
 
 const emptyForm = { username: "", name: "", email: "", password: "", role: "interviewer_a" }
@@ -163,7 +165,7 @@ export default function UsersPage() {
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
         {ROLES.map(r => {
           const count = users?.filter(u => u.role === r.value).length ?? 0
           return (

@@ -66,7 +66,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     id: user.id,
     username: user.username,
     name: user.name,
-    role: user.role as "admin" | "interviewer_a" | "interviewer_b" | "interviewer_c" | "applicant",
+    role: user.role as "admin" | "interviewer_a" | "interviewer_b" | "interviewer_c" | "accommodation" | "applicant",
     email: user.email ?? null,
   };
 

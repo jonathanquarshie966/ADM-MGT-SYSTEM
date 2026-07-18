@@ -2,22 +2,52 @@ import * as React from "react"
 import {
   useListApplicants,
   useGetAllScoresSummary,
-  getListApplicantsQueryKey,
-  getGetAllScoresSummaryQueryKey,
 } from "@workspace/api-client-react/api"
 import type { ApplicantPanelScore } from "@workspace/api-client-react/api"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { useQueryClient } from "@tanstack/react-query"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight, Lock, Unlock, Loader2 } from "lucide-react"
+import { useToast } from "@/hooks/use-toast"
 
 export default function InterviewScoresPage() {
   const queryClient = useQueryClient()
+  const { toast } = useToast()
   const [page, setPage] = React.useState(1)
+  const [locked, setLocked] = React.useState<boolean | null>(null)
+  const [lockPending, setLockPending] = React.useState(false)
 
   const { data: applicants } = useListApplicants({ page, limit: 10 })
   const { data: allScores } = useGetAllScoresSummary()
+
+  // Fetch lock status
+  React.useEffect(() => {
+    fetch("/api/scores/lock-status")
+      .then(r => r.json())
+      .then(data => setLocked(data.locked))
+      .catch(() => setLocked(false))
+  }, [])
+
+  const toggleLock = async () => {
+    if (locked === null) return
+    const next = !locked
+    setLockPending(true)
+    try {
+      const res = await fetch("/api/scores/lock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locked: next }),
+      })
+      if (!res.ok) throw new Error()
+      setLocked(next)
+      toast({ title: next ? "Scores locked" : "Scores unlocked", description: next ? "Interviewers can no longer submit scores." : "Interviewers can now submit scores." })
+    } catch {
+      toast({ variant: "destructive", title: "Failed to update lock status" })
+    } finally {
+      setLockPending(false)
+    }
+  }
 
   const scoreMap = React.useMemo(() => {
     const m = new Map<number, ApplicantPanelScore>()
@@ -37,7 +67,38 @@ export default function InterviewScoresPage() {
           <h1 className="text-3xl font-bold tracking-tight">Interview Scores Panel</h1>
           <p className="text-muted-foreground mt-1">Review all submitted panel scores across applicants.</p>
         </div>
+
+        <div className="flex items-center gap-3">
+          {locked !== null && (
+            <Badge
+              variant={locked ? "destructive" : "outline"}
+              className={`text-sm px-3 py-1 ${!locked ? "border-emerald-500 text-emerald-700 bg-emerald-50" : ""}`}
+            >
+              {locked ? <><Lock className="h-3.5 w-3.5 mr-1.5 inline" />Locked</> : <><Unlock className="h-3.5 w-3.5 mr-1.5 inline" />Open</>}
+            </Badge>
+          )}
+          <Button
+            variant={locked ? "outline" : "destructive"}
+            size="sm"
+            onClick={toggleLock}
+            disabled={lockPending || locked === null}
+            className="flex items-center gap-2"
+          >
+            {lockPending
+              ? <Loader2 className="h-4 w-4 animate-spin" />
+              : locked
+                ? <><Unlock className="h-4 w-4" /> Unlock Scores</>
+                : <><Lock className="h-4 w-4" /> Lock Scores</>}
+          </Button>
+        </div>
       </div>
+
+      {locked && (
+        <div className="bg-destructive/10 border border-destructive/20 text-destructive px-4 py-3 rounded-lg text-sm flex items-center gap-2">
+          <Lock className="h-4 w-4 shrink-0" />
+          <span>Score submission is currently <strong>locked</strong>. Interviewers cannot submit or edit scores until you unlock it.</span>
+        </div>
+      )}
 
       <div className="rounded-md border shadow-sm overflow-hidden">
         <Table>

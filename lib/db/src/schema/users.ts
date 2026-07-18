@@ -7,6 +7,7 @@ export const userRoleEnum = pgEnum("user_role", [
   "interviewer_a",
   "interviewer_b",
   "interviewer_c",
+  "accommodation",
   "applicant",
 ]);
 

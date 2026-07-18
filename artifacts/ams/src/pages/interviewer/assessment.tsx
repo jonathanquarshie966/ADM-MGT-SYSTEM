@@ -16,8 +16,16 @@ export default function AssessmentFormPage() {
 
   const { data: applicant } = useGetApplicant(id, { query: { enabled: !!id } })
   const { data: existingScore, isLoading: scoreLoading } = useGetInterviewScore(id, { query: { enabled: !!id } })
-  const { data: lockStatus } = useGetScoreLockStatus()
   const { data: aptitude } = useGetAptitudeScore(id, { query: { enabled: !!id } })
+
+  // Fetch lock status via direct call to avoid stale codegen issues
+  const [globalLocked, setGlobalLocked] = React.useState(false)
+  React.useEffect(() => {
+    fetch("/api/scores/lock-status")
+      .then(r => r.json())
+      .then(data => setGlobalLocked(data.locked ?? false))
+      .catch(() => {})
+  }, [])
 
   const saveMutation = useUpsertInterviewScore()
 
@@ -54,7 +62,8 @@ export default function AssessmentFormPage() {
   }
 
   const totalScore = Object.values(scores).reduce((a, b) => a + b, 0)
-  const isLocked = lockStatus?.locked || existingScore?.locked
+  // isLocked: either the global admin lock is on, or the API-returned score says locked
+  const isLocked = globalLocked || (existingScore?.locked === true)
 
   const handleSave = async () => {
     try {
@@ -95,7 +104,7 @@ export default function AssessmentFormPage() {
           <ShieldAlert className="h-5 w-5" />
           <div>
             <p className="font-semibold">Scores Locked</p>
-            <p className="text-sm mt-0.5">This applicant's scores have been finalized and locked by an administrator.</p>
+            <p className="text-sm mt-0.5">Score submission has been locked by an administrator. Please contact the admin to unlock.</p>
           </div>
         </div>
       )}

@@ -6,33 +6,34 @@ import { logAudit, actorName } from "../lib/audit";
 
 const router: IRouter = Router();
 
-const DEADLINE_KEY = "scoring_deadline";
+const LOCK_KEY = "scores_locked";
 
-/** Returns true if a deadline has been set and it has already passed. */
-async function isScoringClosed(): Promise<boolean> {
-  const [setting] = await db.select().from(settingsTable).where(eq(settingsTable.key, DEADLINE_KEY));
-  if (!setting?.value) return false;
-  return new Date() > new Date(setting.value);
+/** Returns true if an admin has manually locked score submissions. */
+async function isScoresLocked(): Promise<boolean> {
+  const [setting] = await db.select().from(settingsTable).where(eq(settingsTable.key, LOCK_KEY));
+  return setting?.value === "true";
 }
 
-router.get("/scores/scoring-deadline", requireAuth, requireAdmin, async (req, res): Promise<void> => {
-  const [setting] = await db.select().from(settingsTable).where(eq(settingsTable.key, DEADLINE_KEY));
-  res.json({ deadline: setting?.value ?? null });
+/** GET /scores/lock-status — any authenticated user can check */
+router.get("/scores/lock-status", requireAuth, async (req, res): Promise<void> => {
+  const locked = await isScoresLocked();
+  res.json({ locked });
 });
 
-router.put("/scores/scoring-deadline", requireAuth, requireAdmin, async (req, res): Promise<void> => {
-  const { deadline } = req.body as { deadline: string | null };
-  if (deadline) {
-    await db
-      .insert(settingsTable)
-      .values({ key: DEADLINE_KEY, value: deadline })
-      .onConflictDoUpdate({ target: settingsTable.key, set: { value: deadline } });
-    await logAudit("SET_SCORING_DEADLINE", actorName(req.user), `Scoring deadline set to ${deadline}`, "scores");
-  } else {
-    await db.delete(settingsTable).where(eq(settingsTable.key, DEADLINE_KEY));
-    await logAudit("CLEAR_SCORING_DEADLINE", actorName(req.user), "Scoring deadline cleared", "scores");
-  }
-  res.json({ deadline: deadline ?? null });
+/** POST /scores/lock — admin toggles the lock on/off */
+router.post("/scores/lock", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const { locked } = req.body as { locked: boolean };
+  await db
+    .insert(settingsTable)
+    .values({ key: LOCK_KEY, value: String(locked) })
+    .onConflictDoUpdate({ target: settingsTable.key, set: { value: String(locked) } });
+  await logAudit(
+    locked ? "LOCK_SCORES" : "UNLOCK_SCORES",
+    actorName(req.user),
+    locked ? "Score submission locked by admin" : "Score submission unlocked by admin",
+    "scores",
+  );
+  res.json({ locked });
 });
 
 // Map interviewer role → assigned panel label
@@ -171,7 +172,7 @@ router.get("/scores/:applicantId", requireAuth, requireInterviewer, async (req, 
     .from(interviewScoresTable)
     .where(and(eq(interviewScoresTable.applicantId, applicantId), eq(interviewScoresTable.interviewerId, interviewer.id)));
 
-  const closed = await isScoringClosed();
+  const locked = await isScoresLocked();
 
   if (!score) {
     res.json({
@@ -183,7 +184,7 @@ router.get("/scores/:applicantId", requireAuth, requireInterviewer, async (req, 
       knowledgeCriticalThinking: 0,
       generalPerformance: 0,
       total: 0,
-      locked: closed,
+      locked,
       updatedAt: null,
     });
     return;
@@ -205,7 +206,7 @@ router.get("/scores/:applicantId", requireAuth, requireInterviewer, async (req, 
     knowledgeCriticalThinking: parseFloat(score.knowledgeCriticalThinking),
     generalPerformance: parseFloat(score.generalPerformance),
     total,
-    locked: closed,
+    locked,
     updatedAt: score.updatedAt.toISOString(),
   });
 });
@@ -218,9 +219,9 @@ router.put("/scores/:applicantId", requireAuth, requireInterviewer, async (req, 
     return;
   }
 
-  const closed = await isScoringClosed();
-  if (closed) {
-    res.status(403).json({ error: "Scoring deadline has passed. Scores cannot be edited." });
+  const locked = await isScoresLocked();
+  if (locked) {
+    res.status(403).json({ error: "Score submission is currently locked by an administrator." });
     return;
   }
 

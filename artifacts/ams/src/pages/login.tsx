@@ -69,6 +69,7 @@ export default function LoginPage() {
       login(response.token)
       if (response.user.role === "admin") setLocation("/admin/dashboard")
       else if (response.user.role === "applicant") setLocation("/portal/status")
+      else if (response.user.role === "accommodation") setLocation("/accommodation/requests")
       else setLocation("/interviewer/dashboard")
     } catch (error: any) {
       toast({
