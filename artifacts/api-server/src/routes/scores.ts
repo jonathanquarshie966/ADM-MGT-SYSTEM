@@ -73,12 +73,7 @@ router.get("/scores/my-applicants", requireAuth, requireInterviewer, async (req,
       assignedPanel: applicantsTable.assignedPanel,
     })
     .from(applicantsTable)
-    .where(
-      and(
-        eq(applicantsTable.status, "Invited for Interview"),
-        eq(applicantsTable.assignedPanel, myPanel),
-      ),
-    );
+    .where(eq(applicantsTable.assignedPanel, myPanel));
 
   // Find which ones this interviewer has already scored
   const scoredRows = await db
