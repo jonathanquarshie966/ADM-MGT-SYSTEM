@@ -61,7 +61,7 @@ export default function ApplicantPortal() {
   })
 
   const [wantsAccomm, setWantsAccomm] = React.useState(false)
-  const [accommForm, setAccommForm] = React.useState({ district: "", arrivalDate: "", specialRequirements: "" })
+  const [accommForm, setAccommForm] = React.useState({ district: "", arrivalDate: "" })
 
   // Pre-fill form if request exists
   React.useEffect(() => {
@@ -70,7 +70,6 @@ export default function ApplicantPortal() {
       setAccommForm({
         district: accommodationReq.district ?? "",
         arrivalDate: accommodationReq.arrivalDate ?? "",
-        specialRequirements: accommodationReq.specialRequirements ?? "",
       })
     }
   }, [accommodationReq])
@@ -90,7 +89,7 @@ export default function ApplicantPortal() {
       onSuccess: () => {
         refetchAccomm()
         setWantsAccomm(false)
-        setAccommForm({ district: "", arrivalDate: "", specialRequirements: "" })
+        setAccommForm({ district: "", arrivalDate: "" })
         toast({ title: "Accommodation request cancelled" })
       },
     },
@@ -268,21 +267,12 @@ export default function ApplicantPortal() {
                   <form onSubmit={handleAccommSubmit} className="mt-4 space-y-4 border-t pt-4">
                     <div className="grid grid-cols-2 gap-4">
                       <div className="col-span-2 space-y-1.5">
-                        <Label>District</Label>
-                        <Input placeholder="Your home district" value={accommForm.district} onChange={e => setAccommForm(f => ({ ...f, district: e.target.value }))} />
+                        <Label>Town</Label>
+                        <Input placeholder="Your home town" value={accommForm.district} onChange={e => setAccommForm(f => ({ ...f, district: e.target.value }))} />
                       </div>
                       <div className="col-span-2 space-y-1.5">
                         <Label>Expected Arrival Date</Label>
                         <Input type="date" value={accommForm.arrivalDate} onChange={e => setAccommForm(f => ({ ...f, arrivalDate: e.target.value }))} />
-                      </div>
-                      <div className="col-span-2 space-y-1.5">
-                        <Label>Special Requirements <span className="text-muted-foreground text-xs">(optional)</span></Label>
-                        <textarea
-                          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[80px] resize-y"
-                          placeholder="e.g. disability support, dietary needs..."
-                          value={accommForm.specialRequirements}
-                          onChange={e => setAccommForm(f => ({ ...f, specialRequirements: e.target.value }))}
-                        />
                       </div>
                     </div>
                     <div className="flex gap-2">
@@ -297,7 +287,7 @@ export default function ApplicantPortal() {
                 {/* Cancel existing request */}
                 {accommodationReq && accommodationReq.allocationStatus === "pending" && (
                   <div className="mt-4 border-t pt-4">
-                    <p className="text-xs text-muted-foreground mb-3">Your request details: District — {accommodationReq.district || "N/A"} · Arrival — {accommodationReq.arrivalDate || "N/A"}</p>
+                    <p className="text-xs text-muted-foreground mb-3">Your request details: Town — {accommodationReq.district || "N/A"} · Arrival — {accommodationReq.arrivalDate || "N/A"}</p>
                     <Button
                       variant="outline"
                       size="sm"
@@ -318,12 +308,11 @@ export default function ApplicantPortal() {
               <h3 className="font-semibold text-blue-900 mb-3 flex items-center gap-2">
                 <Info className="h-4 w-4" /> Important Instructions
               </h3>
-              <ul className="list-disc list-inside space-y-1.5 text-sm text-blue-800 ml-2">
+              <ul className="list-disc list-inside space-y-2 text-sm text-blue-800 ml-2">
                 <li>Arrive at the venue at least 30 minutes before the scheduled time.</li>
-                <li>Bring your MOH PIN, Serial Number, valid national ID, and original certificates.</li>
-                <li>Dress code is strictly formal and professional.</li>
-                <li>Mobile phones must be switched off during the aptitude test.</li>
-                <li>Ensure you have a printed copy of this portal page on the day.</li>
+                <li>Bring your MOH application printout, valid national ID, and original school certificate, birth certificate, interview fee <strong>200 cedis</strong>.</li>
+                <li>Dress code is strictly formal and professional. <strong>Black skirt/trouser and white top</strong>, properly tucked in. No hair attachments. Care roll for females. No nail polish.</li>
+                <li>For those who will want accommodation, accommodation is <strong>70 cedis</strong>. Breakfast will be served. Make payment to <strong>0558889807</strong> and come with the message as proof of payment.</li>
               </ul>
             </div>
           </>

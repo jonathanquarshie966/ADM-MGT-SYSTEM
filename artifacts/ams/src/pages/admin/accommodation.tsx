@@ -134,14 +134,13 @@ export default function AccommodationPage() {
 
   const handleExport = () => {
     if (!requests?.length) return
-    const headers = ["Name","MOH PIN","Programme","Gender","Phone","Region","District","Interview Date","Arrival Date","Status","Hostel","Block","Room","Bed","Special Requirements"]
+    const headers = ["Name","MOH PIN","Programme","Gender","Phone","Region","Town","Interview Date","Arrival Date","Status","Hostel","Block","Room","Bed"]
     const rows = requests.map(r => [
       r.name, r.mohPin, r.programme, r.gender,
       r.phoneNumber ?? "", r.region ?? "", r.district ?? "",
       r.interviewDate ?? "", r.arrivalDate ?? "",
       STATUS_LABELS[r.allocationStatus] ?? r.allocationStatus,
       r.hostelName ?? "", r.block ?? "", r.roomNumber ?? "", r.bedNumber ?? "",
-      r.specialRequirements ?? "",
     ])
     const csv = [headers, ...rows].map(r => r.map(v => `"${v}"`).join(",")).join("\n")
     const blob = new Blob([csv], { type: "text/csv" })
@@ -266,7 +265,7 @@ export default function AccommodationPage() {
                 <TableHead>Applicant</TableHead>
                 <TableHead>Programme</TableHead>
                 <TableHead>Gender</TableHead>
-                <TableHead>Region / District</TableHead>
+                <TableHead>Region / Town</TableHead>
                 <TableHead>Interview Date</TableHead>
                 <TableHead>Arrival Date</TableHead>
                 <TableHead>Status</TableHead>
@@ -357,7 +356,6 @@ export default function AccommodationPage() {
               <p><strong>PIN:</strong> {editReq.mohPin}</p>
               <p><strong>Gender:</strong> {editReq.gender}</p>
               <p><strong>Programme:</strong> {editReq.programme}</p>
-              {editReq.specialRequirements && <p><strong>Special Needs:</strong> {editReq.specialRequirements}</p>}
             </div>
           )}
           <form onSubmit={handleUpdate} className="space-y-4">
