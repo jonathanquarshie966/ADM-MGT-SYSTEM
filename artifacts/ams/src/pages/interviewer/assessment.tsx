@@ -58,7 +58,7 @@ export default function AssessmentFormPage() {
   const handleSave = async () => {
     try {
       await saveMutation.mutateAsync({
-        id,
+        applicantId: id,
         data: scores
       })
       toast({
