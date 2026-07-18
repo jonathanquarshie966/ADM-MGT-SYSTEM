@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useRoute, useLocation } from "wouter"
-import { useGetApplicant, useGetInterviewScore, useUpsertInterviewScore, useGetScoreLockStatus } from "@workspace/api-client-react/api"
+import { useGetApplicant, useGetInterviewScore, useUpsertInterviewScore, useGetScoreLockStatus, useGetAptitudeScore } from "@workspace/api-client-react/api"
 import { useToast } from "@/hooks/use-toast"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -17,6 +17,7 @@ export default function AssessmentFormPage() {
   const { data: applicant } = useGetApplicant(id, { query: { enabled: !!id } })
   const { data: existingScore, isLoading: scoreLoading } = useGetInterviewScore(id, { query: { enabled: !!id } })
   const { data: lockStatus } = useGetScoreLockStatus()
+  const { data: aptitude } = useGetAptitudeScore(id, { query: { enabled: !!id } })
 
   const saveMutation = useUpsertInterviewScore()
 
@@ -219,6 +220,13 @@ export default function AssessmentFormPage() {
               <div className="flex justify-between border-b pb-2">
                 <span className="text-muted-foreground">Gender</span>
                 <span className="font-medium">{applicant.gender}</span>
+              </div>
+              <div className="flex justify-between items-center pt-1">
+                <span className="text-muted-foreground">Aptitude Score</span>
+                {aptitude?.score != null
+                  ? <span className="font-bold text-base text-primary bg-primary/10 px-2.5 py-0.5 rounded-full">{aptitude.score} / 50</span>
+                  : <span className="text-xs text-muted-foreground italic">Not recorded</span>
+                }
               </div>
             </CardContent>
           </Card>
