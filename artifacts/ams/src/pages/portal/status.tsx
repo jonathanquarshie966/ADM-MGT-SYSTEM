@@ -45,6 +45,14 @@ function InfoRow({ label, value }: { label: string; value?: string | null }) {
   )
 }
 
+/** Formats "YYYY-MM-DD" → "Monday, 28 July 2026". Returns the original string if unparseable. */
+function withDay(dateStr?: string | null): string | null | undefined {
+  if (!dateStr) return dateStr
+  const d = new Date(dateStr + "T00:00:00")
+  if (isNaN(d.getTime())) return dateStr
+  return d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+}
+
 export default function ApplicantPortal() {
   const { user, logout } = useAuth()
   const [, setLocation] = useLocation()
@@ -170,10 +178,9 @@ export default function ApplicantPortal() {
                 </div>
               </CardHeader>
               <CardContent className="p-5 space-y-0">
-                <InfoRow label="Date"           value={settings?.aptitudeTestDate} />
-                <InfoRow label="Time"           value={settings?.aptitudeTestTime} />
-                <InfoRow label="Venue"          value={settings?.aptitudeTestVenue} />
-                <InfoRow label="Reporting Time" value={settings?.aptitudeTestReportingTime} />
+                <InfoRow label="Date"  value={withDay(settings?.aptitudeTestDate)} />
+                <InfoRow label="Time"  value={settings?.aptitudeTestTime} />
+                <InfoRow label="Venue" value={settings?.aptitudeTestVenue} />
                 {settings?.aptitudeTestInstructions && (
                   <div className="mt-4 bg-amber-50 border border-amber-100 rounded-lg p-3 text-sm text-amber-900">
                     <p className="font-semibold mb-1 flex items-center gap-1"><Info className="h-3.5 w-3.5" /> Instructions</p>
@@ -195,10 +202,8 @@ export default function ApplicantPortal() {
                 </div>
               </CardHeader>
               <CardContent className="p-5 space-y-0">
-                <InfoRow label="Date"           value={profile.interviewDate} />
-                <InfoRow label="Group"          value={profile.interviewGroup} />
-                <InfoRow label="Venue"          value="College of Nursing and Midwifery, Tanoso" />
-                <InfoRow label="Reporting Time" value={settings?.interviewReportingTime} />
+                <InfoRow label="Date"  value={withDay(profile.interviewDate)} />
+                <InfoRow label="Venue" value="College of Nursing and Midwifery, Tanoso – Ahafo Region" />
                 {settings?.interviewInstructions && (
                   <div className="mt-4 bg-primary/5 border border-primary/10 rounded-lg p-3 text-sm">
                     <p className="font-semibold mb-1 flex items-center gap-2"><Info className="h-3.5 w-3.5 text-primary" /> Instructions</p>

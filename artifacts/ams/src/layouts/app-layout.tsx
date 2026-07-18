@@ -189,7 +189,7 @@ export default function AppLayout({
         <header className="hidden h-14 items-center justify-between border-b bg-card px-8 md:flex shrink-0">
           <div className="flex items-center text-sm text-muted-foreground gap-2">
             <Building className="h-4 w-4" />
-            College of Nursing and Midwifery, Tanoso
+            College of Nursing and Midwifery, Tanoso – Ahafo Region
           </div>
           <div className="flex items-center gap-4 text-sm">
             <span className="text-muted-foreground">Academic Year:</span>
