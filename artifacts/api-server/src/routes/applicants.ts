@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, applicantsTable } from "@workspace/db";
-import { eq, ilike, and, or, sql, asc, desc, count } from "drizzle-orm";
+import { eq, ilike, and, or, sql, asc, desc, count, inArray } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
 import { logAudit, actorName } from "../lib/audit";
 
@@ -338,7 +338,6 @@ router.patch("/applicants/bulk-status", requireAuth, requireAdmin, async (req, r
     return;
   }
 
-  const { inArray } = await import("drizzle-orm");
   await db
     .update(applicantsTable)
     .set({ status: status as typeof applicantsTable.status._.data })

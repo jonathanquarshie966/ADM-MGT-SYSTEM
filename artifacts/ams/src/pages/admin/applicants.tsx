@@ -2,7 +2,6 @@ import * as React from "react"
 import { Search, Plus, FileSpreadsheet, Loader2, Trash2, CheckSquare, Square, RefreshCw } from "lucide-react"
 import {
   useListApplicants, useCreateApplicant, useImportApplicants, useDeleteApplicant,
-  useBulkUpdateApplicantStatus,
   getListApplicantsQueryKey,
 } from "@workspace/api-client-react/api"
 import { Link } from "wouter"
@@ -98,21 +97,28 @@ export default function ApplicantsPage() {
     },
   })
 
-  const bulkStatusMutation = useBulkUpdateApplicantStatus({
-    mutation: {
-      onSuccess: (r) => {
-        queryClient.invalidateQueries({ queryKey: getListApplicantsQueryKey() })
-        setSelected(new Set())
-        setBulkStatus("")
-        toast({ title: `${r.updated} applicant${r.updated !== 1 ? "s" : ""} updated to "${r.status}"` })
-      },
-      onError: () => toast({ variant: "destructive", title: "Failed to update statuses" }),
-    },
-  })
+  const [bulkStatusPending, setBulkStatusPending] = React.useState(false)
 
-  const handleBulkStatusApply = () => {
+  const handleBulkStatusApply = async () => {
     if (!bulkStatus || selected.size === 0) return
-    bulkStatusMutation.mutate({ data: { ids: [...selected], status: bulkStatus } })
+    setBulkStatusPending(true)
+    try {
+      const res = await fetch("/api/applicants/bulk-status", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: [...selected], status: bulkStatus }),
+      })
+      if (!res.ok) throw new Error()
+      const r = await res.json()
+      queryClient.invalidateQueries({ queryKey: getListApplicantsQueryKey() })
+      setSelected(new Set())
+      setBulkStatus("")
+      toast({ title: `${r.updated} applicant${r.updated !== 1 ? "s" : ""} updated to "${r.status}"` })
+    } catch {
+      toast({ variant: "destructive", title: "Failed to update statuses" })
+    } finally {
+      setBulkStatusPending(false)
+    }
   }
 
   const handleCreate = (e: React.FormEvent) => {
@@ -234,9 +240,9 @@ export default function ApplicantsPage() {
                 size="sm"
                 className="h-7 text-xs flex items-center gap-1.5"
                 onClick={handleBulkStatusApply}
-                disabled={!bulkStatus || bulkStatusMutation.isPending}
+                disabled={!bulkStatus || bulkStatusPending}
               >
-                {bulkStatusMutation.isPending
+                {bulkStatusPending
                   ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   : <RefreshCw className="h-3.5 w-3.5" />}
                 Apply
