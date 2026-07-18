@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, numeric, timestamp, boolean, text } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, numeric, timestamp, boolean, text, unique } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -23,7 +23,9 @@ export const interviewScoresTable = pgTable("interview_scores", {
   knowledgeCriticalThinking: numeric("knowledge_critical_thinking", { precision: 4, scale: 2 }).notNull().default("0"),
   generalPerformance: numeric("general_performance", { precision: 4, scale: 2 }).notNull().default("0"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
-});
+}, (t) => [
+  unique("interview_scores_applicant_interviewer_unique").on(t.applicantId, t.interviewerId),
+]);
 
 export const insertInterviewScoreSchema = createInsertSchema(interviewScoresTable).omit({ id: true, updatedAt: true });
 export type InsertInterviewScore = z.infer<typeof insertInterviewScoreSchema>;
