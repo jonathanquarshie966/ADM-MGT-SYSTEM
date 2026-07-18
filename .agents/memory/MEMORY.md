@@ -1,0 +1,2 @@
+- [AMS API routing & setBaseUrl pitfall](ams-api-routing.md) — generated hooks already prefix /api; calling setBaseUrl("/api") doubles it and breaks all calls
+- [AMS demo password hashing](ams-passwords.md) — bcryptjs@3.0.3 in workspace; all demo users use "admin123"; how to regenerate hash

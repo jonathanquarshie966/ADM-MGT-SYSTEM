@@ -1,0 +1,253 @@
+import { Router, type IRouter } from "express";
+import { db, applicantsTable } from "@workspace/db";
+import { eq, ilike, and, or, sql, asc, desc, count } from "drizzle-orm";
+import { requireAuth, requireAdmin } from "../middlewares/auth";
+import { logAudit, actorName } from "../lib/audit";
+
+const router: IRouter = Router();
+
+router.get("/applicants", requireAuth, async (req, res): Promise<void> => {
+  const {
+    page = "1",
+    limit = "20",
+    search,
+    programme,
+    gender,
+    status,
+    interviewDate,
+    interviewGroup,
+    sortBy = "surname",
+    sortDir = "asc",
+  } = req.query as Record<string, string>;
+
+  const pageNum = Math.max(1, parseInt(page, 10));
+  const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10)));
+  const offset = (pageNum - 1) * limitNum;
+
+  const conditions: ReturnType<typeof eq>[] = [];
+
+  if (search) {
+    conditions.push(
+      or(
+        ilike(applicantsTable.surname, `%${search}%`),
+        ilike(applicantsTable.firstName, `%${search}%`),
+        ilike(applicantsTable.mohPin, `%${search}%`),
+        ilike(applicantsTable.serialNumber, `%${search}%`),
+      ) as ReturnType<typeof eq>,
+    );
+  }
+  if (programme) conditions.push(eq(applicantsTable.programme, programme));
+  if (gender) conditions.push(eq(applicantsTable.gender, gender as "Male" | "Female"));
+  if (status) conditions.push(eq(applicantsTable.status, status as typeof applicantsTable.status._.data));
+  if (interviewDate) conditions.push(eq(applicantsTable.interviewDate, interviewDate));
+  if (interviewGroup) conditions.push(eq(applicantsTable.interviewGroup, interviewGroup));
+
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const allowedSortBy: Record<string, any> = {
+    surname: applicantsTable.surname,
+    firstName: applicantsTable.firstName,
+    programme: applicantsTable.programme,
+    status: applicantsTable.status,
+    interviewDate: applicantsTable.interviewDate,
+    createdAt: applicantsTable.createdAt,
+  };
+
+  const sortCol = allowedSortBy[sortBy] ?? applicantsTable.surname;
+  const orderFn = sortDir === "desc" ? desc : asc;
+
+  const [totalResult, data] = await Promise.all([
+    db.select({ count: count() }).from(applicantsTable).where(where),
+    db
+      .select()
+      .from(applicantsTable)
+      .where(where)
+      .orderBy(orderFn(sortCol))
+      .limit(limitNum)
+      .offset(offset),
+  ]);
+
+  const total = Number(totalResult[0]?.count ?? 0);
+
+  res.json({
+    data: data.map((a) => ({
+      ...a,
+      createdAt: a.createdAt.toISOString(),
+    })),
+    total,
+    page: pageNum,
+    limit: limitNum,
+  });
+});
+
+router.post("/applicants", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const body = req.body as {
+    mohPin: string;
+    serialNumber: string;
+    surname: string;
+    firstName: string;
+    otherNames?: string;
+    gender: "Male" | "Female";
+    programme: string;
+    phoneNumber?: string;
+    email?: string;
+    region?: string;
+    district?: string;
+  };
+
+  if (!body.mohPin || !body.serialNumber || !body.surname || !body.firstName || !body.programme || !body.gender) {
+    res.status(400).json({ error: "Missing required fields" });
+    return;
+  }
+
+  const [applicant] = await db.insert(applicantsTable).values(body).returning();
+
+  await logAudit("CREATE_APPLICANT", actorName(req.user), `Created applicant ${body.surname} ${body.firstName} (MOH PIN: ${body.mohPin})`, "applicant", applicant.id);
+
+  res.status(201).json({ ...applicant, createdAt: applicant.createdAt.toISOString() });
+});
+
+router.post("/applicants/import", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const { applicants } = req.body as { applicants: Array<Record<string, string>> };
+  if (!Array.isArray(applicants) || applicants.length === 0) {
+    res.status(400).json({ error: "No applicants provided" });
+    return;
+  }
+
+  let imported = 0;
+  let skipped = 0;
+  const errors: string[] = [];
+
+  for (const a of applicants) {
+    if (!a.mohPin || !a.serialNumber || !a.surname || !a.firstName || !a.programme || !a.gender) {
+      errors.push(`Row missing required fields: ${JSON.stringify(a)}`);
+      skipped++;
+      continue;
+    }
+    // Check for duplicates
+    const [existing] = await db
+      .select({ id: applicantsTable.id })
+      .from(applicantsTable)
+      .where(or(eq(applicantsTable.mohPin, a.mohPin), eq(applicantsTable.serialNumber, a.serialNumber)))
+      .limit(1);
+
+    if (existing) {
+      skipped++;
+      errors.push(`Duplicate MOH PIN or Serial Number: ${a.mohPin}`);
+      continue;
+    }
+
+    await db.insert(applicantsTable).values({
+      mohPin: a.mohPin,
+      serialNumber: a.serialNumber,
+      surname: a.surname,
+      firstName: a.firstName,
+      otherNames: a.otherNames || null,
+      gender: a.gender as "Male" | "Female",
+      programme: a.programme,
+      phoneNumber: a.phoneNumber || null,
+      email: a.email || null,
+      region: a.region || null,
+      district: a.district || null,
+    });
+    imported++;
+  }
+
+  await logAudit("IMPORT_APPLICANTS", actorName(req.user), `Imported ${imported} applicants, skipped ${skipped}`, "applicant");
+
+  res.json({ imported, skipped, errors });
+});
+
+router.get("/applicants/:id", requireAuth, async (req, res): Promise<void> => {
+  const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const id = parseInt(rawId, 10);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+
+  const [applicant] = await db.select().from(applicantsTable).where(eq(applicantsTable.id, id));
+  if (!applicant) {
+    res.status(404).json({ error: "Applicant not found" });
+    return;
+  }
+
+  res.json({ ...applicant, createdAt: applicant.createdAt.toISOString() });
+});
+
+router.patch("/applicants/:id", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const id = parseInt(rawId, 10);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+
+  const body = req.body as Record<string, string>;
+  const [applicant] = await db
+    .update(applicantsTable)
+    .set(body)
+    .where(eq(applicantsTable.id, id))
+    .returning();
+
+  if (!applicant) {
+    res.status(404).json({ error: "Applicant not found" });
+    return;
+  }
+
+  await logAudit("UPDATE_APPLICANT", actorName(req.user), `Updated applicant id ${id}`, "applicant", id);
+
+  res.json({ ...applicant, createdAt: applicant.createdAt.toISOString() });
+});
+
+router.delete("/applicants/:id", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const id = parseInt(rawId, 10);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+
+  const [applicant] = await db.delete(applicantsTable).where(eq(applicantsTable.id, id)).returning();
+  if (!applicant) {
+    res.status(404).json({ error: "Applicant not found" });
+    return;
+  }
+
+  await logAudit("DELETE_APPLICANT", actorName(req.user), `Deleted applicant ${applicant.surname} ${applicant.firstName} (id: ${id})`, "applicant", id);
+
+  res.json({ success: true, message: "Applicant deleted" });
+});
+
+router.patch("/applicants/:id/status", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const id = parseInt(rawId, 10);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+
+  const { status } = req.body as { status: string };
+  if (!status) {
+    res.status(400).json({ error: "Status required" });
+    return;
+  }
+
+  const [applicant] = await db
+    .update(applicantsTable)
+    .set({ status: status as typeof applicantsTable.status._.data })
+    .where(eq(applicantsTable.id, id))
+    .returning();
+
+  if (!applicant) {
+    res.status(404).json({ error: "Applicant not found" });
+    return;
+  }
+
+  await logAudit("UPDATE_STATUS", actorName(req.user), `Changed applicant id ${id} status to "${status}"`, "applicant", id);
+
+  res.json({ ...applicant, createdAt: applicant.createdAt.toISOString() });
+});
+
+export default router;

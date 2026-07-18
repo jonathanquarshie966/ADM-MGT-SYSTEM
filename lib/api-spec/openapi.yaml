@@ -3,20 +3,40 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Admissions Management System API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication operations
+  - name: applicants
+    description: Applicant management
+  - name: schedules
+    description: Interview scheduling
+  - name: aptitude
+    description: Aptitude test scores
+  - name: scores
+    description: Interview scores
+  - name: merit
+    description: Merit list
+  - name: reports
+    description: Reports
+  - name: sms
+    description: Bulk SMS
+  - name: audit
+    description: Audit trail
+  - name: dashboard
+    description: Dashboard statistics
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +44,776 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ── Auth ──────────────────────────────────────────────────────────────
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login (admin / interviewer / applicant)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResult"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user info
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ── Dashboard ─────────────────────────────────────────────────────────
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Dashboard summary statistics
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /dashboard/programme-distribution:
+    get:
+      operationId: getProgrammeDistribution
+      tags: [dashboard]
+      summary: Applicant count by programme
+      responses:
+        "200":
+          description: Programme distribution
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProgrammeCount"
+
+  /dashboard/gender-distribution:
+    get:
+      operationId: getGenderDistribution
+      tags: [dashboard]
+      summary: Applicant count by gender
+      responses:
+        "200":
+          description: Gender distribution
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GenderCount"
+
+  /dashboard/daily-progress:
+    get:
+      operationId: getDailyProgress
+      tags: [dashboard]
+      summary: Daily interview progress
+      responses:
+        "200":
+          description: Daily progress
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DailyProgress"
+
+  /dashboard/merit-distribution:
+    get:
+      operationId: getMeritDistribution
+      tags: [dashboard]
+      summary: Score range distribution for merit analysis
+      responses:
+        "200":
+          description: Merit distribution
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MeritBucket"
+
+  # ── Applicants ────────────────────────────────────────────────────────
+  /applicants:
+    get:
+      operationId: listApplicants
+      tags: [applicants]
+      summary: List applicants with search, filter, sort, pagination
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: programme
+          in: query
+          schema:
+            type: string
+        - name: gender
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: interviewDate
+          in: query
+          schema:
+            type: string
+        - name: interviewGroup
+          in: query
+          schema:
+            type: string
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+        - name: sortDir
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+      responses:
+        "200":
+          description: Paginated applicants
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicantPage"
+
+    post:
+      operationId: createApplicant
+      tags: [applicants]
+      summary: Create a single applicant (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicantInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Applicant"
+
+  /applicants/import:
+    post:
+      operationId: importApplicants
+      tags: [applicants]
+      summary: Bulk import applicants from JSON payload (parsed from Excel by client)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportApplicantsInput"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+
+  /applicants/{id}:
+    get:
+      operationId: getApplicant
+      tags: [applicants]
+      summary: Get single applicant detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Applicant detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicantDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    patch:
+      operationId: updateApplicant
+      tags: [applicants]
+      summary: Update applicant (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicantUpdate"
+      responses:
+        "200":
+          description: Updated applicant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Applicant"
+
+    delete:
+      operationId: deleteApplicant
+      tags: [applicants]
+      summary: Delete applicant (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /applicants/{id}/status:
+    patch:
+      operationId: updateApplicantStatus
+      tags: [applicants]
+      summary: Update applicant admission status (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Applicant"
+
+  # ── Interview Schedules ───────────────────────────────────────────────
+  /schedules:
+    get:
+      operationId: listSchedules
+      tags: [schedules]
+      summary: List interview schedules
+      responses:
+        "200":
+          description: Schedules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Schedule"
+
+    post:
+      operationId: createSchedule
+      tags: [schedules]
+      summary: Create interview schedule (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+
+  /schedules/{id}:
+    get:
+      operationId: getSchedule
+      tags: [schedules]
+      summary: Get schedule detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+
+    patch:
+      operationId: updateSchedule
+      tags: [schedules]
+      summary: Update schedule (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schedule"
+
+    delete:
+      operationId: deleteSchedule
+      tags: [schedules]
+      summary: Delete schedule (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /schedules/{id}/assign:
+    post:
+      operationId: assignApplicantsToSchedule
+      tags: [schedules]
+      summary: Assign applicants to a schedule (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignApplicantsInput"
+      responses:
+        "200":
+          description: Assigned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ── Aptitude Scores ───────────────────────────────────────────────────
+  /aptitude/{applicantId}:
+    get:
+      operationId: getAptitudeScore
+      tags: [aptitude]
+      summary: Get aptitude score for an applicant
+      parameters:
+        - name: applicantId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Score
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AptitudeScore"
+
+    put:
+      operationId: upsertAptitudeScore
+      tags: [aptitude]
+      summary: Set or update aptitude score (admin)
+      parameters:
+        - name: applicantId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AptitudeScoreInput"
+      responses:
+        "200":
+          description: Score saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AptitudeScore"
+
+  /aptitude/bulk-upload:
+    post:
+      operationId: bulkUploadAptitudeScores
+      tags: [aptitude]
+      summary: Bulk upload aptitude scores from JSON (parsed from Excel)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkAptitudeInput"
+      responses:
+        "200":
+          description: Upload result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+
+  # ── Interview Scores ──────────────────────────────────────────────────
+  /scores/my-applicants:
+    get:
+      operationId: getMyAssignedApplicants
+      tags: [scores]
+      summary: Get applicants assigned to the logged-in interviewer
+      responses:
+        "200":
+          description: Assigned applicants
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssignedApplicant"
+
+  /scores/{applicantId}:
+    get:
+      operationId: getInterviewScore
+      tags: [scores]
+      summary: Get the logged-in interviewer's score for an applicant
+      parameters:
+        - name: applicantId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Score
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewScore"
+
+    put:
+      operationId: upsertInterviewScore
+      tags: [scores]
+      summary: Submit or update interview score (interviewer, before lock)
+      parameters:
+        - name: applicantId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterviewScoreInput"
+      responses:
+        "200":
+          description: Score saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewScore"
+
+  /scores/admin/{applicantId}:
+    get:
+      operationId: getAllScoresForApplicant
+      tags: [scores]
+      summary: Get all interviewer scores + average for an applicant (admin only)
+      parameters:
+        - name: applicantId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: All scores
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicantScoreSummary"
+
+  /scores/lock:
+    post:
+      operationId: lockScores
+      tags: [scores]
+      summary: Lock all interview scores (admin) — prevents further edits
+      responses:
+        "200":
+          description: Scores locked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /scores/lock-status:
+    get:
+      operationId: getScoreLockStatus
+      tags: [scores]
+      summary: Get the current score lock status
+      responses:
+        "200":
+          description: Lock status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScoreLockStatus"
+
+  # ── Merit List ────────────────────────────────────────────────────────
+  /merit:
+    get:
+      operationId: getMeritList
+      tags: [merit]
+      summary: Generate merit list with rankings
+      parameters:
+        - name: programme
+          in: query
+          schema:
+            type: string
+        - name: gender
+          in: query
+          schema:
+            type: string
+        - name: region
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Merit list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MeritEntry"
+
+  # ── Reports ───────────────────────────────────────────────────────────
+  /reports/summary:
+    get:
+      operationId: getReportSummary
+      tags: [reports]
+      summary: Comprehensive report summary (attendance, stats, averages)
+      responses:
+        "200":
+          description: Report summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSummary"
+
+  # ── SMS ───────────────────────────────────────────────────────────────
+  /sms/templates:
+    get:
+      operationId: listSmsTemplates
+      tags: [sms]
+      summary: List SMS templates
+      responses:
+        "200":
+          description: Templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SmsTemplate"
+
+    post:
+      operationId: createSmsTemplate
+      tags: [sms]
+      summary: Create SMS template (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsTemplateInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsTemplate"
+
+  /sms/templates/{id}:
+    patch:
+      operationId: updateSmsTemplate
+      tags: [sms]
+      summary: Update SMS template (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsTemplateUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsTemplate"
+
+  /sms/send:
+    post:
+      operationId: sendBulkSms
+      tags: [sms]
+      summary: Send bulk SMS (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendSmsInput"
+      responses:
+        "200":
+          description: Send result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsResult"
+
+  /sms/logs:
+    get:
+      operationId: listSmsLogs
+      tags: [sms]
+      summary: List SMS delivery logs
+      responses:
+        "200":
+          description: Logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SmsLog"
+
+  # ── Audit Trail ───────────────────────────────────────────────────────
+  /audit:
+    get:
+      operationId: listAuditLogs
+      tags: [audit]
+      summary: List audit trail (admin)
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: actor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Audit logs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditPage"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +821,685 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required: [success]
+
+    # ── Auth ──────────────────────────────────────────────────────────
+    LoginInput:
+      type: object
+      required: [identifier, password]
+      properties:
+        identifier:
+          type: string
+          description: Username, MOH PIN, or email
+        password:
+          type: string
+          description: Password or Serial Number for applicants
+        role:
+          type: string
+          enum: [admin, interviewer, applicant]
+
+    AuthResult:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/UserProfile"
+
+    UserProfile:
+      type: object
+      required: [id, name, role]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        role:
+          type: string
+          enum: [admin, interviewer_a, interviewer_b, interviewer_c, applicant]
+        email:
+          type: ["string", "null"]
+
+    # ── Dashboard ─────────────────────────────────────────────────────
+    DashboardStats:
+      type: object
+      required: [totalApplicants, pendingInterviews, interviewed, shortlisted, verified, temporaryAdmission, smsSent]
+      properties:
+        totalApplicants:
+          type: integer
+        pendingInterviews:
+          type: integer
+        interviewed:
+          type: integer
+        shortlisted:
+          type: integer
+        verified:
+          type: integer
+        temporaryAdmission:
+          type: integer
+        smsSent:
+          type: integer
+
+    ProgrammeCount:
+      type: object
+      required: [programme, count]
+      properties:
+        programme:
+          type: string
+        count:
+          type: integer
+
+    GenderCount:
+      type: object
+      required: [gender, count]
+      properties:
+        gender:
+          type: string
+        count:
+          type: integer
+
+    DailyProgress:
+      type: object
+      required: [date, interviewed, scheduled]
+      properties:
+        date:
+          type: string
+        interviewed:
+          type: integer
+        scheduled:
+          type: integer
+
+    MeritBucket:
+      type: object
+      required: [range, count]
+      properties:
+        range:
+          type: string
+        count:
+          type: integer
+
+    # ── Applicant ─────────────────────────────────────────────────────
+    Applicant:
+      type: object
+      required: [id, mohPin, serialNumber, surname, firstName, programme, gender, status]
+      properties:
+        id:
+          type: integer
+        mohPin:
+          type: string
+        serialNumber:
+          type: string
+        surname:
+          type: string
+        firstName:
+          type: string
+        otherNames:
+          type: ["string", "null"]
+        gender:
+          type: string
+          enum: [Male, Female]
+        programme:
+          type: string
+        phoneNumber:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        region:
+          type: ["string", "null"]
+        district:
+          type: ["string", "null"]
+        interviewDate:
+          type: ["string", "null"]
+        interviewGroup:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum:
+            - Application Submitted
+            - Under Review
+            - Invited for Interview
+            - Interview Completed
+            - Shortlisted
+            - Verified
+            - Temporary Admission
+            - Not Selected
+        createdAt:
+          type: string
+
+    ApplicantDetail:
+      allOf:
+        - $ref: "#/components/schemas/Applicant"
+        - type: object
+          properties:
+            aptitudeScore:
+              type: ["number", "null"]
+            scheduleId:
+              type: ["integer", "null"]
+            scheduleName:
+              type: ["string", "null"]
+
+    ApplicantPage:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Applicant"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    ApplicantInput:
+      type: object
+      required: [mohPin, serialNumber, surname, firstName, programme, gender]
+      properties:
+        mohPin:
+          type: string
+        serialNumber:
+          type: string
+        surname:
+          type: string
+        firstName:
+          type: string
+        otherNames:
+          type: string
+        gender:
+          type: string
+          enum: [Male, Female]
+        programme:
+          type: string
+        phoneNumber:
+          type: string
+        email:
+          type: string
+        region:
+          type: string
+        district:
+          type: string
+
+    ApplicantUpdate:
+      type: object
+      properties:
+        surname:
+          type: string
+        firstName:
+          type: string
+        otherNames:
+          type: string
+        gender:
+          type: string
+        programme:
+          type: string
+        phoneNumber:
+          type: string
+        email:
+          type: string
+        region:
+          type: string
+        district:
+          type: string
+        interviewDate:
+          type: string
+        interviewGroup:
+          type: string
+
+    StatusUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum:
+            - Application Submitted
+            - Under Review
+            - Invited for Interview
+            - Interview Completed
+            - Shortlisted
+            - Verified
+            - Temporary Admission
+            - Not Selected
+
+    ImportApplicantsInput:
+      type: object
+      required: [applicants]
+      properties:
+        applicants:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApplicantInput"
+
+    ImportResult:
+      type: object
+      required: [imported, skipped, errors]
+      properties:
+        imported:
+          type: integer
+        skipped:
+          type: integer
+        errors:
+          type: array
+          items:
+            type: string
+
+    # ── Schedule ──────────────────────────────────────────────────────
+    Schedule:
+      type: object
+      required: [id, name, interviewDate, venue, time]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        interviewDate:
+          type: string
+        venue:
+          type: string
+        time:
+          type: string
+        panel:
+          type: ["string", "null"]
+        room:
+          type: ["string", "null"]
+        batch:
+          type: ["string", "null"]
+        applicantCount:
+          type: integer
+        createdAt:
+          type: string
+
+    ScheduleInput:
+      type: object
+      required: [name, interviewDate, venue, time]
+      properties:
+        name:
+          type: string
+        interviewDate:
+          type: string
+        venue:
+          type: string
+        time:
+          type: string
+        panel:
+          type: string
+        room:
+          type: string
+        batch:
+          type: string
+
+    ScheduleUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        interviewDate:
+          type: string
+        venue:
+          type: string
+        time:
+          type: string
+        panel:
+          type: string
+        room:
+          type: string
+        batch:
+          type: string
+
+    AssignApplicantsInput:
+      type: object
+      required: [applicantIds]
+      properties:
+        applicantIds:
+          type: array
+          items:
+            type: integer
+        autoAssign:
+          type: boolean
+
+    # ── Aptitude ──────────────────────────────────────────────────────
+    AptitudeScore:
+      type: object
+      required: [applicantId, score]
+      properties:
+        applicantId:
+          type: integer
+        score:
+          type: number
+        updatedAt:
+          type: string
+
+    AptitudeScoreInput:
+      type: object
+      required: [score]
+      properties:
+        score:
+          type: number
+          minimum: 0
+          maximum: 50
+
+    BulkAptitudeInput:
+      type: object
+      required: [scores]
+      properties:
+        scores:
+          type: array
+          items:
+            type: object
+            required: [mohPin, score]
+            properties:
+              mohPin:
+                type: string
+              score:
+                type: number
+
+    # ── Interview Scores ──────────────────────────────────────────────
+    AssignedApplicant:
+      type: object
+      required: [id, mohPin, surname, firstName, programme, hasScore]
+      properties:
+        id:
+          type: integer
+        mohPin:
+          type: string
+        surname:
+          type: string
+        firstName:
+          type: string
+        programme:
+          type: string
+        interviewDate:
+          type: ["string", "null"]
+        interviewGroup:
+          type: ["string", "null"]
+        hasScore:
+          type: boolean
+
+    InterviewScore:
+      type: object
+      required: [applicantId, interviewerId, appearance, communicationSkills, professionalAttitude, knowledgeCriticalThinking, generalPerformance, total]
+      properties:
+        applicantId:
+          type: integer
+        interviewerId:
+          type: integer
+        appearance:
+          type: number
+        communicationSkills:
+          type: number
+        professionalAttitude:
+          type: number
+        knowledgeCriticalThinking:
+          type: number
+        generalPerformance:
+          type: number
+        total:
+          type: number
+        locked:
+          type: boolean
+        updatedAt:
+          type: string
+
+    InterviewScoreInput:
+      type: object
+      required: [appearance, communicationSkills, professionalAttitude, knowledgeCriticalThinking, generalPerformance]
+      properties:
+        appearance:
+          type: number
+          minimum: 0
+          maximum: 5
+        communicationSkills:
+          type: number
+          minimum: 0
+          maximum: 10
+        professionalAttitude:
+          type: number
+          minimum: 0
+          maximum: 10
+        knowledgeCriticalThinking:
+          type: number
+          minimum: 0
+          maximum: 10
+        generalPerformance:
+          type: number
+          minimum: 0
+          maximum: 15
+
+    ApplicantScoreSummary:
+      type: object
+      required: [applicantId, aptitudeScore, scores, averageTotal]
+      properties:
+        applicantId:
+          type: integer
+        aptitudeScore:
+          type: ["number", "null"]
+        scores:
+          type: array
+          items:
+            $ref: "#/components/schemas/InterviewerScoreRow"
+        averageTotal:
+          type: ["number", "null"]
+
+    InterviewerScoreRow:
+      type: object
+      required: [interviewerRole, total, grandTotal]
+      properties:
+        interviewerRole:
+          type: string
+        total:
+          type: number
+        grandTotal:
+          type: number
+
+    ScoreLockStatus:
+      type: object
+      required: [locked]
+      properties:
+        locked:
+          type: boolean
+        lockedAt:
+          type: ["string", "null"]
+        lockedBy:
+          type: ["string", "null"]
+
+    # ── Merit ─────────────────────────────────────────────────────────
+    MeritEntry:
+      type: object
+      required: [rank, applicantId, mohPin, surname, firstName, programme, gender, finalScore]
+      properties:
+        rank:
+          type: integer
+        applicantId:
+          type: integer
+        mohPin:
+          type: string
+        surname:
+          type: string
+        firstName:
+          type: string
+        programme:
+          type: string
+        gender:
+          type: string
+        region:
+          type: ["string", "null"]
+        aptitudeScore:
+          type: ["number", "null"]
+        averageInterviewScore:
+          type: ["number", "null"]
+        finalScore:
+          type: number
+        status:
+          type: string
+
+    # ── Reports ───────────────────────────────────────────────────────
+    ReportSummary:
+      type: object
+      required: [interviewAttendance, programmeStats, genderStats, averageScores, topCandidates, pendingInterviews, temporaryAdmissions]
+      properties:
+        interviewAttendance:
+          type: object
+          properties:
+            scheduled:
+              type: integer
+            attended:
+              type: integer
+            absent:
+              type: integer
+          required: [scheduled, attended, absent]
+        programmeStats:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProgrammeCount"
+        genderStats:
+          type: array
+          items:
+            $ref: "#/components/schemas/GenderCount"
+        averageScores:
+          type: object
+          properties:
+            aptitude:
+              type: ["number", "null"]
+            interview:
+              type: ["number", "null"]
+            overall:
+              type: ["number", "null"]
+          required: [aptitude, interview, overall]
+        topCandidates:
+          type: integer
+        pendingInterviews:
+          type: integer
+        temporaryAdmissions:
+          type: integer
+
+    # ── SMS ───────────────────────────────────────────────────────────
+    SmsTemplate:
+      type: object
+      required: [id, name, message]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        message:
+          type: string
+        createdAt:
+          type: string
+
+    SmsTemplateInput:
+      type: object
+      required: [name, message]
+      properties:
+        name:
+          type: string
+        message:
+          type: string
+
+    SmsTemplateUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        message:
+          type: string
+
+    SendSmsInput:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        filter:
+          type: object
+          properties:
+            programme:
+              type: string
+            interviewDate:
+              type: string
+            interviewGroup:
+              type: string
+            applicantIds:
+              type: array
+              items:
+                type: integer
+            all:
+              type: boolean
+
+    SmsResult:
+      type: object
+      required: [sent, failed]
+      properties:
+        sent:
+          type: integer
+        failed:
+          type: integer
+
+    SmsLog:
+      type: object
+      required: [id, recipient, message, status, sentAt]
+      properties:
+        id:
+          type: integer
+        recipient:
+          type: string
+        message:
+          type: string
+        status:
+          type: string
+          enum: [sent, failed, pending]
+        sentAt:
+          type: string
+
+    # ── Audit ─────────────────────────────────────────────────────────
+    AuditLog:
+      type: object
+      required: [id, action, actor, details, createdAt]
+      properties:
+        id:
+          type: integer
+        action:
+          type: string
+        actor:
+          type: string
+        details:
+          type: string
+        entityType:
+          type: ["string", "null"]
+        entityId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+
+    AuditPage:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLog"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer

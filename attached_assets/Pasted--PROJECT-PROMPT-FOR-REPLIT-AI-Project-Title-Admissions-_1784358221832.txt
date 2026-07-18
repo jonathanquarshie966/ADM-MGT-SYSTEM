@@ -1,0 +1,537 @@
+# PROJECT PROMPT FOR REPLIT AI
+
+## Project Title
+
+Admissions Management System (AMS) – College of Nursing and Midwifery, Tanoso (2026/2027 Admissions)
+
+## Overview
+
+Build a secure, responsive, modern web application for managing the admissions process for the College of Nursing and Midwifery, Tanoso.
+
+This system is the first module of a future College Administration Management Information System (CAMIS), so the architecture must be modular and scalable.
+
+The admissions forms have already been sold through the Ministry of Health admissions portal. Every applicant already has a Ministry of Health (MOH) PIN and Serial Number.
+
+This system starts from the interview stage through temporary admission.
+
+The UI should look clean, professional and modern, similar to university admissions portals.
+
+---
+
+# Technology Stack
+
+Backend:
+
+* Django
+* Django REST Framework
+
+Frontend:
+
+* React
+* TypeScript
+* Tailwind CSS
+
+Database:
+
+* PostgreSQL
+
+Authentication:
+
+* JWT Authentication
+* Role-Based Access Control
+
+Deployment:
+
+* Replit Deployments
+
+Architecture:
+
+* REST API
+* Modular applications
+* Easily expandable into a complete College Management Information System.
+
+---
+
+# User Roles
+
+## Administrator
+
+Full access.
+
+Can:
+
+* Import applicants
+* Export applicants
+* Edit applicants
+* Delete applicants
+* Enter aptitude scores
+* View all interviewer scores
+* Generate merit list
+* Generate reports
+* Publish applicant status
+* Send Bulk SMS
+* Lock interview scores
+* Assign interviewers
+* Create interview schedules
+* View audit logs
+
+---
+
+## Interviewer
+
+Three interviewers:
+
+Interviewer A
+
+Interviewer B
+
+Interviewer C
+
+Each interviewer must:
+
+* Login securely
+* View only assigned applicants
+* Enter interview scores
+* Edit own scores until locked
+
+Each interviewer MUST NOT
+
+* View another interviewer's scores
+* Edit another interviewer's scores
+* View final averages
+* View administrator pages
+
+---
+
+## Applicant
+
+Applicant logs in using
+
+MOH PIN
+
+and
+
+Serial Number
+
+Applicant can only view
+
+Application Status
+
+Interview Date
+
+Interview Time
+
+Interview Venue
+
+Programme
+
+Admission Status
+
+Later versions will include downloading admission letters.
+
+---
+
+# Dashboard
+
+Modern dashboard.
+
+Cards
+
+* Total Applicants
+* Pending Interviews
+* Interviewed
+* Shortlisted
+* Verified
+* Temporary Admission
+* SMS Sent
+
+Charts
+
+* Programme Distribution
+* Gender Distribution
+* Daily Interview Progress
+* Merit Distribution
+
+---
+
+# Applicant Management
+
+Columns
+
+MOH PIN
+
+Serial Number
+
+Surname
+
+First Name
+
+Other Names
+
+Gender
+
+Programme
+
+Phone Number
+
+Email
+
+Interview Date
+
+Interview Group
+
+Status
+
+Actions
+
+Functions
+
+* Search
+* Filter
+* Sort
+* Bulk Import
+* Bulk Export
+* Print
+* View Applicant
+
+---
+
+# Import Applicants
+
+Administrator uploads Excel file.
+
+Expected columns
+
+MOH PIN
+
+Serial Number
+
+Surname
+
+First Name
+
+Other Name
+
+Programme
+
+Phone
+
+Gender
+
+Region
+
+District
+
+Email
+
+The system validates duplicate MOH PINs and Serial Numbers before import.
+
+---
+
+# Interview Scheduling
+
+Administrator can create
+
+Interview Date
+
+Interview Venue
+
+Interview Time
+
+Interview Panel
+
+Interview Room
+
+Interview Batch
+
+Assign applicants automatically or manually.
+
+---
+
+# Bulk SMS
+
+Administrator can send SMS based on
+
+* Programme
+* Interview Date
+* Interview Group
+* Selected Applicants
+* All Applicants
+
+Allow editable SMS templates.
+
+Record delivery status.
+
+---
+
+# Aptitude Test Module
+
+Administrator enters aptitude test scores.
+
+Score is out of 50.
+
+Support
+
+* Manual Entry
+* Bulk Excel Upload
+* Bulk Update
+
+This score remains constant for all interviewers.
+
+---
+
+# Digital Interview Assessment
+
+Replace paper interview forms.
+
+Each interviewer completes an electronic assessment.
+
+Interview Categories
+
+Appearance
+5 marks
+
+Communication Skills
+10 marks
+
+Professional Attitude
+10 marks
+
+Knowledge and Critical Thinking
+10 marks
+
+General Interview Performance
+15 marks
+
+Interview Total
+
+50 marks
+
+System calculates automatically.
+
+---
+
+# Score Calculation
+
+Each interviewer has
+
+Interview Score (50)
+
+Plus
+
+Aptitude Test Score (50)
+
+Equals
+
+Individual Total (100)
+
+Example
+
+Aptitude Test
+
+43
+
+Interviewer A Interview
+
+40
+
+Total
+
+83
+
+Interviewer B Interview
+
+44
+
+Total
+
+87
+
+Interviewer C Interview
+
+42
+
+Total
+
+85
+
+Final Score
+
+(83 + 87 + 85) / 3
+
+= 85.00
+
+Administrator must see
+
+Interviewer A
+
+Interviewer B
+
+Interviewer C
+
+Average Score
+
+Applicants never see interviewer scores.
+
+Interviewers never see each other's scores.
+
+---
+
+# Interviewer Security
+
+This is extremely important.
+
+Interviewer A cannot access Interviewer B data.
+
+Interviewer B cannot access Interviewer C data.
+
+Interviewer C cannot access Interviewer A data.
+
+Only Administrator can view all scores.
+
+---
+
+# Application Status
+
+Administrator changes applicant status.
+
+Available statuses
+
+Application Submitted
+
+Under Review
+
+Invited for Interview
+
+Interview Completed
+
+Shortlisted
+
+Verified
+
+Temporary Admission
+
+Not Selected
+
+Applicant sees only current status.
+
+---
+
+# Merit List
+
+Automatically generate rankings.
+
+Filter by
+
+Programme
+
+Gender
+
+Region
+
+Overall
+
+Export
+
+Excel
+
+PDF
+
+CSV
+
+---
+
+# Reports
+
+Generate reports for
+
+Interview Attendance
+
+Programme Statistics
+
+Gender Statistics
+
+Average Scores
+
+Top Candidates
+
+Rejected Candidates
+
+Pending Interviews
+
+Verified Applicants
+
+Temporary Admissions
+
+---
+
+# Audit Trail
+
+Log every important action.
+
+Examples
+
+Administrator imported applicants.
+
+Administrator updated applicant status.
+
+Interviewer A submitted score.
+
+Interviewer B edited score.
+
+Bulk SMS sent.
+
+Applicant logged in.
+
+Nothing should be deleted from audit logs.
+
+---
+
+# UI Design
+
+Theme
+
+White
+
+Light Green
+
+Dark Green
+
+Professional academic appearance.
+
+Rounded cards.
+
+Responsive layout.
+
+Desktop-first with mobile support.
+
+Use icons.
+
+Animations should be subtle.
+
+---
+
+# Future Expansion
+
+Design the project so new modules can easily be added without changing the existing architecture.
+
+Future modules include
+
+* Student Information System
+* Staff Management
+* Hostel Management
+* Finance
+* HR
+* Correspondence Tracking
+* Procurement
+* Transport
+* Library
+* Attendance
+* Academic Records
+* Results
+* Graduation
+* Alumni
+
+The admissions module should be developed as the first module of a complete College Administration Management Information System (CAMIS).
+
+Generate production-quality code with a clean folder structure, reusable components, API documentation, database migrations, validation, error handling, unit tests for core logic, and comprehensive comments where appropriate.
