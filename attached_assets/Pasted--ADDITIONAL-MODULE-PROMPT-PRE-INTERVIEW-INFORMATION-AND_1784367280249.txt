@@ -1,0 +1,206 @@
+# ADDITIONAL MODULE PROMPT: PRE-INTERVIEW INFORMATION AND ACCOMMODATION MANAGEMENT
+
+## Purpose
+
+Enhance the College of Nursing and Midwifery, Tanoso Admissions Management System by adding a pre-interview information and accommodation management module.
+
+The Ministry of Health admissions portal has already handled the sale of forms and generated the applicant's MOH PIN and Serial Number. This system begins from the stage where applicants are invited for aptitude tests and interviews.
+
+The purpose of this module is to ensure applicants have access to their assessment details and allow the college to manage accommodation arrangements for applicants travelling from distant locations.
+
+---
+
+# Applicant Portal Enhancement
+
+When an applicant logs in using:
+
+* MOH PIN
+* Serial Number
+
+they should see a personalised applicant dashboard.
+
+The dashboard should display:
+
+* Applicant Name
+* MOH PIN
+* Programme Applied For
+* Application Status
+* Aptitude Test Details
+* Interview Details
+* Accommodation Request Status
+
+---
+
+# Assessment Schedule Module
+
+The system must clearly separate the aptitude test and interview schedules because they occur on different dates and times.
+
+## Aptitude Test Information
+
+Display the following:
+
+* Aptitude Test Date
+* Aptitude Test Time
+* Aptitude Test Venue
+* Reporting Time
+* Instructions for the Aptitude Test
+
+Example:
+
+Aptitude Test Date: 20th July 2026
+Time: 5:00 PM
+Venue: College Main Auditorium
+Reporting Time: 4:30 PM
+
+---
+
+## Interview Information
+
+Display the following:
+
+* Interview Date
+* Interview Time
+* Interview Venue
+* Reporting Time
+* Interview Instructions
+
+Example:
+
+Interview Date: 21st July 2026
+Time: 8:00 AM
+Venue: Administration Block
+
+The system must clearly indicate that the aptitude test and interview are separate activities with different dates, times and venues.
+
+---
+
+# Accommodation Request Module
+
+Because the aptitude test will take place in the evening and the interview will take place the following morning, applicants travelling from distant locations should have the option to request overnight accommodation provided by the college.
+
+Add a section:
+
+## Do you require accommodation for the night before your interview?
+
+Option:
+
+* Yes, I require accommodation
+
+If the applicant selects this option, capture:
+
+* Applicant Name
+* MOH PIN
+* Serial Number
+* Programme
+* Gender
+* Phone Number
+* Region
+* District
+* Aptitude Test Date
+* Interview Date
+* Arrival Date
+* Special Accommodation Requirements
+
+The system should automatically link the accommodation request to the applicant's interview schedule.
+
+Applicants who do not require accommodation should simply leave this option unselected.
+
+---
+
+# Accommodation Management Dashboard (Administrator)
+
+Create a dedicated accommodation management section accessible only by administrators.
+
+Dashboard summary cards:
+
+* Total applicants requesting accommodation
+* Male applicants
+* Female applicants
+* Programme distribution
+* Interview date distribution
+
+Administrator functions:
+
+* View all accommodation requests
+* Search applicants
+* Filter by programme
+* Filter by gender
+* Filter by interview date
+* Export accommodation list to Excel
+* Print accommodation allocation reports
+
+---
+
+# Hostel Allocation Preparation
+
+The system should be designed to allow future hostel allocation.
+
+Include fields for:
+
+* Hostel Name
+* Block
+* Room Number
+* Bed Number
+* Allocation Status
+
+Administrators should be able to assign accommodation spaces to applicants when arrangements are completed.
+
+---
+
+# SMS Integration Enhancement
+
+The bulk SMS invitation system should include the admissions portal link.
+
+SMS example:
+
+"Dear Applicant, you have been invited for the Aptitude Test and Interview at the College of Nursing and Midwifery, Tanoso. Kindly login to the admissions portal using your MOH PIN and Serial Number to view your aptitude test date, interview date, venue and indicate whether you require accommodation."
+
+The system should allow administrators to send this message to:
+
+* All applicants
+* Selected applicants
+* Applicants grouped by interview date
+* Applicants grouped by programme
+
+---
+
+# Applicant Dashboard Final Layout
+
+The applicant should see:
+
+## Application Information
+
+* Name
+* MOH PIN
+* Programme
+* Application Status
+
+## Aptitude Test
+
+* Date
+* Time
+* Venue
+* Reporting Time
+
+## Interview
+
+* Date
+* Time
+* Venue
+* Reporting Time
+
+## Accommodation
+
+* Accommodation Request Option
+* Accommodation Status
+
+---
+
+# Security Requirements
+
+* Only applicants should view their own assessment details.
+* Only administrators should view accommodation requests.
+* Interviewers should not have access to applicant accommodation information.
+* All changes must be recorded in the system audit log.
+
+This module should be built in a way that it can later connect with the College Hostel Management Module in the wider College Administration Management Information System (CAMIS).

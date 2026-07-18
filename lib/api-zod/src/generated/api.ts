@@ -655,6 +655,203 @@ export const GetScoreLockStatusResponse = zod.object({
 
 
 /**
+ * @summary Get global aptitude test and interview schedule settings
+ */
+export const GetAptitudeSettingsResponse = zod.object({
+  "aptitudeTestDate": zod.string().nullish(),
+  "aptitudeTestTime": zod.string().nullish(),
+  "aptitudeTestVenue": zod.string().nullish(),
+  "aptitudeTestReportingTime": zod.string().nullish(),
+  "aptitudeTestInstructions": zod.string().nullish(),
+  "interviewReportingTime": zod.string().nullish(),
+  "interviewInstructions": zod.string().nullish()
+})
+
+
+/**
+ * @summary Update aptitude/interview schedule settings (admin only)
+ */
+export const UpdateAptitudeSettingsBody = zod.object({
+  "aptitudeTestDate": zod.string().nullish(),
+  "aptitudeTestTime": zod.string().nullish(),
+  "aptitudeTestVenue": zod.string().nullish(),
+  "aptitudeTestReportingTime": zod.string().nullish(),
+  "aptitudeTestInstructions": zod.string().nullish(),
+  "interviewReportingTime": zod.string().nullish(),
+  "interviewInstructions": zod.string().nullish()
+})
+
+export const UpdateAptitudeSettingsResponse = zod.object({
+  "aptitudeTestDate": zod.string().nullish(),
+  "aptitudeTestTime": zod.string().nullish(),
+  "aptitudeTestVenue": zod.string().nullish(),
+  "aptitudeTestReportingTime": zod.string().nullish(),
+  "aptitudeTestInstructions": zod.string().nullish(),
+  "interviewReportingTime": zod.string().nullish(),
+  "interviewInstructions": zod.string().nullish()
+})
+
+
+/**
+ * @summary List all accommodation requests (admin only)
+ */
+export const ListAccommodationRequestsQueryParams = zod.object({
+  "search": zod.coerce.string().optional(),
+  "programme": zod.coerce.string().optional(),
+  "gender": zod.coerce.string().optional(),
+  "interviewDate": zod.coerce.string().optional()
+})
+
+export const ListAccommodationRequestsResponseItem = zod.object({
+  "id": zod.number(),
+  "applicantId": zod.number(),
+  "mohPin": zod.string(),
+  "serialNumber": zod.string().nullish(),
+  "name": zod.string(),
+  "programme": zod.string(),
+  "gender": zod.string(),
+  "phoneNumber": zod.string().nullish(),
+  "region": zod.string().nullish(),
+  "district": zod.string().nullish(),
+  "aptitudeTestDate": zod.string().nullish(),
+  "interviewDate": zod.string().nullish(),
+  "arrivalDate": zod.string().nullish(),
+  "specialRequirements": zod.string().nullish(),
+  "hostelName": zod.string().nullish(),
+  "block": zod.string().nullish(),
+  "roomNumber": zod.string().nullish(),
+  "bedNumber": zod.string().nullish(),
+  "allocationStatus": zod.enum(['pending', 'approved', 'allocated', 'declined']),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+export const ListAccommodationRequestsResponse = zod.array(ListAccommodationRequestsResponseItem)
+
+
+/**
+ * @summary Applicant submits accommodation request
+ */
+export const CreateAccommodationRequestBody = zod.object({
+  "district": zod.string().optional(),
+  "arrivalDate": zod.string().optional(),
+  "specialRequirements": zod.string().optional()
+})
+
+export const CreateAccommodationRequestResponse = zod.object({
+  "id": zod.number(),
+  "applicantId": zod.number(),
+  "mohPin": zod.string(),
+  "serialNumber": zod.string().nullish(),
+  "name": zod.string(),
+  "programme": zod.string(),
+  "gender": zod.string(),
+  "phoneNumber": zod.string().nullish(),
+  "region": zod.string().nullish(),
+  "district": zod.string().nullish(),
+  "aptitudeTestDate": zod.string().nullish(),
+  "interviewDate": zod.string().nullish(),
+  "arrivalDate": zod.string().nullish(),
+  "specialRequirements": zod.string().nullish(),
+  "hostelName": zod.string().nullish(),
+  "block": zod.string().nullish(),
+  "roomNumber": zod.string().nullish(),
+  "bedNumber": zod.string().nullish(),
+  "allocationStatus": zod.enum(['pending', 'approved', 'allocated', 'declined']),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+/**
+ * @summary Summary stats for admin dashboard
+ */
+export const GetAccommodationSummaryResponse = zod.object({
+  "total": zod.number(),
+  "male": zod.number(),
+  "female": zod.number(),
+  "byProgramme": zod.record(zod.string(), zod.number()),
+  "byDate": zod.record(zod.string(), zod.number())
+})
+
+
+/**
+ * @summary Get the current applicant's accommodation request
+ */
+export const GetMyAccommodationRequestResponse = zod.union([zod.object({
+  "id": zod.number(),
+  "applicantId": zod.number(),
+  "mohPin": zod.string(),
+  "serialNumber": zod.string().nullish(),
+  "name": zod.string(),
+  "programme": zod.string(),
+  "gender": zod.string(),
+  "phoneNumber": zod.string().nullish(),
+  "region": zod.string().nullish(),
+  "district": zod.string().nullish(),
+  "aptitudeTestDate": zod.string().nullish(),
+  "interviewDate": zod.string().nullish(),
+  "arrivalDate": zod.string().nullish(),
+  "specialRequirements": zod.string().nullish(),
+  "hostelName": zod.string().nullish(),
+  "block": zod.string().nullish(),
+  "roomNumber": zod.string().nullish(),
+  "bedNumber": zod.string().nullish(),
+  "allocationStatus": zod.enum(['pending', 'approved', 'allocated', 'declined']),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+}),zod.null()]).nullable()
+
+
+/**
+ * @summary Applicant cancels their accommodation request
+ */
+export const CancelAccommodationRequestResponse = zod.object({
+  "success": zod.boolean(),
+  "message": zod.string().optional()
+})
+
+
+/**
+ * @summary Admin updates hostel allocation / status
+ */
+export const UpdateAccommodationRequestParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateAccommodationRequestBody = zod.object({
+  "hostelName": zod.string().optional(),
+  "block": zod.string().optional(),
+  "roomNumber": zod.string().optional(),
+  "bedNumber": zod.string().optional(),
+  "allocationStatus": zod.enum(['pending', 'approved', 'allocated', 'declined']).optional()
+})
+
+export const UpdateAccommodationRequestResponse = zod.object({
+  "id": zod.number(),
+  "applicantId": zod.number(),
+  "mohPin": zod.string(),
+  "serialNumber": zod.string().nullish(),
+  "name": zod.string(),
+  "programme": zod.string(),
+  "gender": zod.string(),
+  "phoneNumber": zod.string().nullish(),
+  "region": zod.string().nullish(),
+  "district": zod.string().nullish(),
+  "aptitudeTestDate": zod.string().nullish(),
+  "interviewDate": zod.string().nullish(),
+  "arrivalDate": zod.string().nullish(),
+  "specialRequirements": zod.string().nullish(),
+  "hostelName": zod.string().nullish(),
+  "block": zod.string().nullish(),
+  "roomNumber": zod.string().nullish(),
+  "bedNumber": zod.string().nullish(),
+  "allocationStatus": zod.enum(['pending', 'approved', 'allocated', 'declined']),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+/**
  * @summary List all staff/panel users (admin only)
  */
 export const ListPanelUsersResponseItem = zod.object({

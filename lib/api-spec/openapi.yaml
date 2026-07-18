@@ -670,6 +670,150 @@ paths:
               schema:
                 $ref: "#/components/schemas/ScoreLockStatus"
 
+  /settings/aptitude:
+    get:
+      operationId: getAptitudeSettings
+      tags: [settings]
+      summary: Get global aptitude test and interview schedule settings
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AptitudeSettings"
+    put:
+      operationId: updateAptitudeSettings
+      tags: [settings]
+      summary: Update aptitude/interview schedule settings (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AptitudeSettings"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AptitudeSettings"
+
+  /accommodation:
+    get:
+      operationId: listAccommodationRequests
+      tags: [accommodation]
+      summary: List all accommodation requests (admin only)
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: programme
+          in: query
+          schema:
+            type: string
+        - name: gender
+          in: query
+          schema:
+            type: string
+        - name: interviewDate
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AccommodationRequest"
+    post:
+      operationId: createAccommodationRequest
+      tags: [accommodation]
+      summary: Applicant submits accommodation request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAccommodationInput"
+      responses:
+        "201":
+          description: Created request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccommodationRequest"
+
+  /accommodation/summary:
+    get:
+      operationId: getAccommodationSummary
+      tags: [accommodation]
+      summary: Summary stats for admin dashboard
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccommodationSummary"
+
+  /accommodation/my:
+    get:
+      operationId: getMyAccommodationRequest
+      tags: [accommodation]
+      summary: Get the current applicant's accommodation request
+      responses:
+        "200":
+          description: Request or null
+          content:
+            application/json:
+              schema:
+                nullable: true
+                oneOf:
+                  - $ref: "#/components/schemas/AccommodationRequest"
+                  - type: "null"
+    delete:
+      operationId: cancelAccommodationRequest
+      tags: [accommodation]
+      summary: Applicant cancels their accommodation request
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /accommodation/{id}:
+    patch:
+      operationId: updateAccommodationRequest
+      tags: [accommodation]
+      summary: Admin updates hostel allocation / status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAccommodationInput"
+      responses:
+        "200":
+          description: Updated request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccommodationRequest"
+
   /users:
     get:
       operationId: listPanelUsers
@@ -1429,6 +1573,116 @@ components:
           type: number
         grandTotal:
           type: number
+
+    AptitudeSettings:
+      type: object
+      properties:
+        aptitudeTestDate:
+          type: ["string", "null"]
+        aptitudeTestTime:
+          type: ["string", "null"]
+        aptitudeTestVenue:
+          type: ["string", "null"]
+        aptitudeTestReportingTime:
+          type: ["string", "null"]
+        aptitudeTestInstructions:
+          type: ["string", "null"]
+        interviewReportingTime:
+          type: ["string", "null"]
+        interviewInstructions:
+          type: ["string", "null"]
+
+    AccommodationRequest:
+      type: object
+      required: [id, applicantId, mohPin, name, programme, gender, allocationStatus, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        applicantId:
+          type: integer
+        mohPin:
+          type: string
+        serialNumber:
+          type: ["string", "null"]
+        name:
+          type: string
+        programme:
+          type: string
+        gender:
+          type: string
+        phoneNumber:
+          type: ["string", "null"]
+        region:
+          type: ["string", "null"]
+        district:
+          type: ["string", "null"]
+        aptitudeTestDate:
+          type: ["string", "null"]
+        interviewDate:
+          type: ["string", "null"]
+        arrivalDate:
+          type: ["string", "null"]
+        specialRequirements:
+          type: ["string", "null"]
+        hostelName:
+          type: ["string", "null"]
+        block:
+          type: ["string", "null"]
+        roomNumber:
+          type: ["string", "null"]
+        bedNumber:
+          type: ["string", "null"]
+        allocationStatus:
+          type: string
+          enum: [pending, approved, allocated, declined]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    CreateAccommodationInput:
+      type: object
+      properties:
+        district:
+          type: string
+        arrivalDate:
+          type: string
+        specialRequirements:
+          type: string
+
+    UpdateAccommodationInput:
+      type: object
+      properties:
+        hostelName:
+          type: string
+        block:
+          type: string
+        roomNumber:
+          type: string
+        bedNumber:
+          type: string
+        allocationStatus:
+          type: string
+          enum: [pending, approved, allocated, declined]
+
+    AccommodationSummary:
+      type: object
+      required: [total, male, female, byProgramme, byDate]
+      properties:
+        total:
+          type: integer
+        male:
+          type: integer
+        female:
+          type: integer
+        byProgramme:
+          type: object
+          additionalProperties:
+            type: integer
+        byDate:
+          type: object
+          additionalProperties:
+            type: integer
 
     PanelUser:
       type: object

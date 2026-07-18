@@ -6,6 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './accommodationRequest';
+export * from './accommodationRequestAllocationStatus';
+export * from './accommodationSummary';
+export * from './accommodationSummaryByDate';
+export * from './accommodationSummaryByProgramme';
 export * from './applicant';
 export * from './applicantDetail';
 export * from './applicantGender';
@@ -19,6 +24,7 @@ export * from './applicantStatus';
 export * from './applicantUpdate';
 export * from './aptitudeScore';
 export * from './aptitudeScoreInput';
+export * from './aptitudeSettings';
 export * from './assignApplicantsInput';
 export * from './assignedApplicant';
 export * from './auditLog';
@@ -26,6 +32,7 @@ export * from './auditPage';
 export * from './authResult';
 export * from './bulkAptitudeInput';
 export * from './bulkAptitudeInputScoresItem';
+export * from './createAccommodationInput';
 export * from './createPanelUserInput';
 export * from './createPanelUserInputRole';
 export * from './dailyProgress';
@@ -39,6 +46,7 @@ export * from './importResult';
 export * from './interviewerScoreRow';
 export * from './interviewScore';
 export * from './interviewScoreInput';
+export * from './listAccommodationRequestsParams';
 export * from './listApplicantsParams';
 export * from './listApplicantsSortDir';
 export * from './listAuditLogsParams';
@@ -67,6 +75,8 @@ export * from './smsTemplateUpdate';
 export * from './statusUpdate';
 export * from './statusUpdateStatus';
 export * from './successResponse';
+export * from './updateAccommodationInput';
+export * from './updateAccommodationInputAllocationStatus';
 export * from './updatePanelUserInput';
 export * from './userProfile';
 export * from './userProfileRole';

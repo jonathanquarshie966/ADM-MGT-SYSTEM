@@ -12,6 +12,8 @@ import meritRouter from "./merit";
 import reportsRouter from "./reports";
 import smsRouter from "./sms";
 import auditRouter from "./audit";
+import accommodationRouter from "./accommodation";
+import settingsRouter from "./settings";
 
 const router: IRouter = Router();
 
@@ -28,5 +30,7 @@ router.use(meritRouter);
 router.use(reportsRouter);
 router.use(smsRouter);
 router.use(auditRouter);
+router.use(accommodationRouter);
+router.use(settingsRouter);
 
 export default router;

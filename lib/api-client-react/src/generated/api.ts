@@ -20,6 +20,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccommodationRequest,
+  AccommodationSummary,
   Applicant,
   ApplicantDetail,
   ApplicantInput,
@@ -30,11 +32,13 @@ import type {
   ApplicantUpdate,
   AptitudeScore,
   AptitudeScoreInput,
+  AptitudeSettings,
   AssignApplicantsInput,
   AssignedApplicant,
   AuditPage,
   AuthResult,
   BulkAptitudeInput,
+  CreateAccommodationInput,
   CreatePanelUserInput,
   DailyProgress,
   DashboardStats,
@@ -46,6 +50,7 @@ import type {
   ImportResult,
   InterviewScore,
   InterviewScoreInput,
+  ListAccommodationRequestsParams,
   ListApplicantsParams,
   ListAuditLogsParams,
   LoginInput,
@@ -66,6 +71,7 @@ import type {
   SmsTemplateUpdate,
   StatusUpdate,
   SuccessResponse,
+  UpdateAccommodationInput,
   UpdatePanelUserInput,
   UserProfile
 } from './api.schemas';
@@ -2483,6 +2489,606 @@ export function useGetScoreLockStatus<TData = Awaited<ReturnType<typeof getScore
 
 
 
+
+export const getGetAptitudeSettingsUrl = () => {
+
+
+
+
+  return `/api/settings/aptitude`
+}
+
+/**
+ * @summary Get global aptitude test and interview schedule settings
+ */
+export const getAptitudeSettings = async ( options?: RequestInit): Promise<AptitudeSettings> => {
+
+  return customFetch<AptitudeSettings>(getGetAptitudeSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAptitudeSettingsQueryKey = () => {
+    return [
+    `/api/settings/aptitude`
+    ] as const;
+    }
+
+
+export const getGetAptitudeSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getAptitudeSettings>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAptitudeSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAptitudeSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAptitudeSettings>>> = ({ signal }) => getAptitudeSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAptitudeSettings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAptitudeSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getAptitudeSettings>>>
+export type GetAptitudeSettingsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get global aptitude test and interview schedule settings
+ */
+
+export function useGetAptitudeSettings<TData = Awaited<ReturnType<typeof getAptitudeSettings>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAptitudeSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAptitudeSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateAptitudeSettingsUrl = () => {
+
+
+
+
+  return `/api/settings/aptitude`
+}
+
+/**
+ * @summary Update aptitude/interview schedule settings (admin only)
+ */
+export const updateAptitudeSettings = async (aptitudeSettings: AptitudeSettings, options?: RequestInit): Promise<AptitudeSettings> => {
+
+  return customFetch<AptitudeSettings>(getUpdateAptitudeSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(aptitudeSettings)
+  }
+);}
+
+
+
+
+
+export const getUpdateAptitudeSettingsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAptitudeSettings>>, TError,{data: BodyType<AptitudeSettings>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAptitudeSettings>>, TError,{data: BodyType<AptitudeSettings>}, TContext> => {
+
+const mutationKey = ['updateAptitudeSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAptitudeSettings>>, {data: BodyType<AptitudeSettings>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateAptitudeSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAptitudeSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateAptitudeSettings>>>
+    export type UpdateAptitudeSettingsMutationBody = BodyType<AptitudeSettings>
+    export type UpdateAptitudeSettingsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update aptitude/interview schedule settings (admin only)
+ */
+export const useUpdateAptitudeSettings = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAptitudeSettings>>, TError,{data: BodyType<AptitudeSettings>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAptitudeSettings>>,
+        TError,
+        {data: BodyType<AptitudeSettings>},
+        TContext
+      > => {
+      return useMutation(getUpdateAptitudeSettingsMutationOptions(options));
+    }
+
+export const getListAccommodationRequestsUrl = (params?: ListAccommodationRequestsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/accommodation?${stringifiedParams}` : `/api/accommodation`
+}
+
+/**
+ * @summary List all accommodation requests (admin only)
+ */
+export const listAccommodationRequests = async (params?: ListAccommodationRequestsParams, options?: RequestInit): Promise<AccommodationRequest[]> => {
+
+  return customFetch<AccommodationRequest[]>(getListAccommodationRequestsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAccommodationRequestsQueryKey = (params?: ListAccommodationRequestsParams,) => {
+    return [
+    `/api/accommodation`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAccommodationRequestsQueryOptions = <TData = Awaited<ReturnType<typeof listAccommodationRequests>>, TError = ErrorType<unknown>>(params?: ListAccommodationRequestsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAccommodationRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAccommodationRequestsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAccommodationRequests>>> = ({ signal }) => listAccommodationRequests(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAccommodationRequests>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAccommodationRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof listAccommodationRequests>>>
+export type ListAccommodationRequestsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all accommodation requests (admin only)
+ */
+
+export function useListAccommodationRequests<TData = Awaited<ReturnType<typeof listAccommodationRequests>>, TError = ErrorType<unknown>>(
+ params?: ListAccommodationRequestsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAccommodationRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAccommodationRequestsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateAccommodationRequestUrl = () => {
+
+
+
+
+  return `/api/accommodation`
+}
+
+/**
+ * @summary Applicant submits accommodation request
+ */
+export const createAccommodationRequest = async (createAccommodationInput: CreateAccommodationInput, options?: RequestInit): Promise<AccommodationRequest> => {
+
+  return customFetch<AccommodationRequest>(getCreateAccommodationRequestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createAccommodationInput)
+  }
+);}
+
+
+
+
+
+export const getCreateAccommodationRequestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAccommodationRequest>>, TError,{data: BodyType<CreateAccommodationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAccommodationRequest>>, TError,{data: BodyType<CreateAccommodationInput>}, TContext> => {
+
+const mutationKey = ['createAccommodationRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAccommodationRequest>>, {data: BodyType<CreateAccommodationInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAccommodationRequest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAccommodationRequestMutationResult = NonNullable<Awaited<ReturnType<typeof createAccommodationRequest>>>
+    export type CreateAccommodationRequestMutationBody = BodyType<CreateAccommodationInput>
+    export type CreateAccommodationRequestMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Applicant submits accommodation request
+ */
+export const useCreateAccommodationRequest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAccommodationRequest>>, TError,{data: BodyType<CreateAccommodationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createAccommodationRequest>>,
+        TError,
+        {data: BodyType<CreateAccommodationInput>},
+        TContext
+      > => {
+      return useMutation(getCreateAccommodationRequestMutationOptions(options));
+    }
+
+export const getGetAccommodationSummaryUrl = () => {
+
+
+
+
+  return `/api/accommodation/summary`
+}
+
+/**
+ * @summary Summary stats for admin dashboard
+ */
+export const getAccommodationSummary = async ( options?: RequestInit): Promise<AccommodationSummary> => {
+
+  return customFetch<AccommodationSummary>(getGetAccommodationSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAccommodationSummaryQueryKey = () => {
+    return [
+    `/api/accommodation/summary`
+    ] as const;
+    }
+
+
+export const getGetAccommodationSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getAccommodationSummary>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAccommodationSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccommodationSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccommodationSummary>>> = ({ signal }) => getAccommodationSummary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccommodationSummary>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAccommodationSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getAccommodationSummary>>>
+export type GetAccommodationSummaryQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Summary stats for admin dashboard
+ */
+
+export function useGetAccommodationSummary<TData = Awaited<ReturnType<typeof getAccommodationSummary>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAccommodationSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAccommodationSummaryQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetMyAccommodationRequestUrl = () => {
+
+
+
+
+  return `/api/accommodation/my`
+}
+
+/**
+ * @summary Get the current applicant's accommodation request
+ */
+export const getMyAccommodationRequest = async ( options?: RequestInit): Promise<AccommodationRequest | null> => {
+
+  return customFetch<AccommodationRequest | null>(getGetMyAccommodationRequestUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyAccommodationRequestQueryKey = () => {
+    return [
+    `/api/accommodation/my`
+    ] as const;
+    }
+
+
+export const getGetMyAccommodationRequestQueryOptions = <TData = Awaited<ReturnType<typeof getMyAccommodationRequest>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyAccommodationRequest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyAccommodationRequestQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyAccommodationRequest>>> = ({ signal }) => getMyAccommodationRequest({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyAccommodationRequest>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMyAccommodationRequestQueryResult = NonNullable<Awaited<ReturnType<typeof getMyAccommodationRequest>>>
+export type GetMyAccommodationRequestQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the current applicant's accommodation request
+ */
+
+export function useGetMyAccommodationRequest<TData = Awaited<ReturnType<typeof getMyAccommodationRequest>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyAccommodationRequest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMyAccommodationRequestQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCancelAccommodationRequestUrl = () => {
+
+
+
+
+  return `/api/accommodation/my`
+}
+
+/**
+ * @summary Applicant cancels their accommodation request
+ */
+export const cancelAccommodationRequest = async ( options?: RequestInit): Promise<SuccessResponse> => {
+
+  return customFetch<SuccessResponse>(getCancelAccommodationRequestUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getCancelAccommodationRequestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelAccommodationRequest>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelAccommodationRequest>>, TError,void, TContext> => {
+
+const mutationKey = ['cancelAccommodationRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelAccommodationRequest>>, void> = () => {
+
+
+          return  cancelAccommodationRequest(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelAccommodationRequestMutationResult = NonNullable<Awaited<ReturnType<typeof cancelAccommodationRequest>>>
+
+    export type CancelAccommodationRequestMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Applicant cancels their accommodation request
+ */
+export const useCancelAccommodationRequest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelAccommodationRequest>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof cancelAccommodationRequest>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCancelAccommodationRequestMutationOptions(options));
+    }
+
+export const getUpdateAccommodationRequestUrl = (id: number,) => {
+
+
+
+
+  return `/api/accommodation/${id}`
+}
+
+/**
+ * @summary Admin updates hostel allocation / status
+ */
+export const updateAccommodationRequest = async (id: number,
+    updateAccommodationInput: UpdateAccommodationInput, options?: RequestInit): Promise<AccommodationRequest> => {
+
+  return customFetch<AccommodationRequest>(getUpdateAccommodationRequestUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateAccommodationInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateAccommodationRequestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccommodationRequest>>, TError,{id: number;data: BodyType<UpdateAccommodationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAccommodationRequest>>, TError,{id: number;data: BodyType<UpdateAccommodationInput>}, TContext> => {
+
+const mutationKey = ['updateAccommodationRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAccommodationRequest>>, {id: number;data: BodyType<UpdateAccommodationInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateAccommodationRequest(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAccommodationRequestMutationResult = NonNullable<Awaited<ReturnType<typeof updateAccommodationRequest>>>
+    export type UpdateAccommodationRequestMutationBody = BodyType<UpdateAccommodationInput>
+    export type UpdateAccommodationRequestMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Admin updates hostel allocation / status
+ */
+export const useUpdateAccommodationRequest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccommodationRequest>>, TError,{id: number;data: BodyType<UpdateAccommodationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAccommodationRequest>>,
+        TError,
+        {id: number;data: BodyType<UpdateAccommodationInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateAccommodationRequestMutationOptions(options));
+    }
 
 export const getListPanelUsersUrl = () => {
 

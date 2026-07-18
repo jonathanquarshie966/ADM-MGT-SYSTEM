@@ -351,6 +351,105 @@ export interface ApplicantScoreSummary {
   averageTotal: number | null;
 }
 
+export interface AptitudeSettings {
+  /** @nullable */
+  aptitudeTestDate?: string | null;
+  /** @nullable */
+  aptitudeTestTime?: string | null;
+  /** @nullable */
+  aptitudeTestVenue?: string | null;
+  /** @nullable */
+  aptitudeTestReportingTime?: string | null;
+  /** @nullable */
+  aptitudeTestInstructions?: string | null;
+  /** @nullable */
+  interviewReportingTime?: string | null;
+  /** @nullable */
+  interviewInstructions?: string | null;
+}
+
+export type AccommodationRequestAllocationStatus = typeof AccommodationRequestAllocationStatus[keyof typeof AccommodationRequestAllocationStatus];
+
+
+export const AccommodationRequestAllocationStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  allocated: 'allocated',
+  declined: 'declined',
+} as const;
+
+export interface AccommodationRequest {
+  id: number;
+  applicantId: number;
+  mohPin: string;
+  /** @nullable */
+  serialNumber?: string | null;
+  name: string;
+  programme: string;
+  gender: string;
+  /** @nullable */
+  phoneNumber?: string | null;
+  /** @nullable */
+  region?: string | null;
+  /** @nullable */
+  district?: string | null;
+  /** @nullable */
+  aptitudeTestDate?: string | null;
+  /** @nullable */
+  interviewDate?: string | null;
+  /** @nullable */
+  arrivalDate?: string | null;
+  /** @nullable */
+  specialRequirements?: string | null;
+  /** @nullable */
+  hostelName?: string | null;
+  /** @nullable */
+  block?: string | null;
+  /** @nullable */
+  roomNumber?: string | null;
+  /** @nullable */
+  bedNumber?: string | null;
+  allocationStatus: AccommodationRequestAllocationStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateAccommodationInput {
+  district?: string;
+  arrivalDate?: string;
+  specialRequirements?: string;
+}
+
+export type UpdateAccommodationInputAllocationStatus = typeof UpdateAccommodationInputAllocationStatus[keyof typeof UpdateAccommodationInputAllocationStatus];
+
+
+export const UpdateAccommodationInputAllocationStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  allocated: 'allocated',
+  declined: 'declined',
+} as const;
+
+export interface UpdateAccommodationInput {
+  hostelName?: string;
+  block?: string;
+  roomNumber?: string;
+  bedNumber?: string;
+  allocationStatus?: UpdateAccommodationInputAllocationStatus;
+}
+
+export type AccommodationSummaryByProgramme = {[key: string]: number};
+
+export type AccommodationSummaryByDate = {[key: string]: number};
+
+export interface AccommodationSummary {
+  total: number;
+  male: number;
+  female: number;
+  byProgramme: AccommodationSummaryByProgramme;
+  byDate: AccommodationSummaryByDate;
+}
+
 export type PanelUserRole = typeof PanelUserRole[keyof typeof PanelUserRole];
 
 
@@ -570,6 +669,13 @@ export const ListApplicantsSortDir = {
   asc: 'asc',
   desc: 'desc',
 } as const;
+
+export type ListAccommodationRequestsParams = {
+search?: string;
+programme?: string;
+gender?: string;
+interviewDate?: string;
+};
 
 export type GetMeritListParams = {
 programme?: string;
