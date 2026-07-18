@@ -21,14 +21,21 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
 
+// Admin — email only, no password
 const adminSchema = z.object({
-  identifier: z.string().min(1, "Username is required"),
+  identifier: z.string().email("Enter a valid email address"),
+})
+
+// Panel interviewers — email + password
+const panelSchema = z.object({
+  identifier: z.string().email("Enter a valid email address"),
   password: z.string().min(1, "Password is required"),
 })
 
+// Applicants — MOH PIN + password
 const applicantSchema = z.object({
   identifier: z.string().min(1, "MOH PIN is required"),
-  password: z.string().min(1, "Serial Number is required"),
+  password: z.string().min(1, "Password is required"),
 })
 
 export default function LoginPage() {
@@ -36,11 +43,15 @@ export default function LoginPage() {
   const { login } = useAuth()
   const loginMutation = useLogin()
   const { toast } = useToast()
-
   const [activeTab, setActiveTab] = useState<"admin" | "interviewer" | "applicant">("admin")
 
   const adminForm = useForm<z.infer<typeof adminSchema>>({
     resolver: zodResolver(adminSchema),
+    defaultValues: { identifier: "" },
+  })
+
+  const panelForm = useForm<z.infer<typeof panelSchema>>({
+    resolver: zodResolver(panelSchema),
     defaultValues: { identifier: "", password: "" },
   })
 
@@ -49,10 +60,10 @@ export default function LoginPage() {
     defaultValues: { identifier: "", password: "" },
   })
 
-  const onSubmit = async (values: { identifier: string; password: string }) => {
+  const handleLogin = async (identifier: string, password: string, role: string) => {
     try {
       const response = await loginMutation.mutateAsync({
-        data: { identifier: values.identifier, password: values.password, role: activeTab },
+        data: { identifier, password, role },
       })
       login(response.token)
       if (response.user.role === "admin") setLocation("/admin/dashboard")
@@ -77,7 +88,6 @@ export default function LoginPage() {
           background: "linear-gradient(160deg, hsl(142 65% 18%) 0%, hsl(142 58% 26%) 60%, hsl(142 55% 30%) 100%)",
         }}
       >
-        {/* Subtle dot pattern */}
         <div
           className="absolute inset-0 pointer-events-none opacity-[0.06]"
           style={{
@@ -85,12 +95,9 @@ export default function LoginPage() {
             backgroundSize: "28px 28px",
           }}
         />
-
-        {/* Gold top-bar accent */}
         <div className="absolute top-0 left-0 right-0 h-1" style={{ background: "hsl(43 90% 42%)" }} />
 
         <div className="relative z-10 max-w-sm text-center text-white">
-          {/* Logo */}
           <div className="flex justify-center mb-7">
             <div
               className="rounded-full p-2 shadow-2xl"
@@ -107,22 +114,14 @@ export default function LoginPage() {
           <h1 className="text-3xl font-extrabold tracking-tight leading-tight mb-3">
             Admissions Management<br />System
           </h1>
-          <p className="text-white/75 text-base leading-relaxed">
-            College of Nursing and Midwifery
-          </p>
+          <p className="text-white/75 text-base leading-relaxed">College of Nursing and Midwifery</p>
           <p className="text-white/60 text-sm mt-0.5">Tanoso – Ahafo Region</p>
 
-          {/* Gold motto strip */}
           <div
             className="mt-8 inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-semibold tracking-wide shadow-md"
-            style={{
-              background: "hsl(43 90% 42%)",
-              color: "hsl(142 65% 10%)",
-            }}
+            style={{ background: "hsl(43 90% 42%)", color: "hsl(142 65% 10%)" }}
           >
-            <span>✦</span>
-            <span>Service with Dedication</span>
-            <span>✦</span>
+            <span>✦</span><span>Service with Dedication</span><span>✦</span>
           </div>
 
           <p
@@ -139,7 +138,6 @@ export default function LoginPage() {
         <div className="w-full max-w-md">
           <Card className="border-none shadow-none md:shadow-lg md:border bg-card">
             <CardHeader className="space-y-2 text-center md:text-left pb-4">
-              {/* Logo visible on mobile when brand panel is above */}
               <div className="flex justify-center md:hidden mb-2">
                 <img src="/logo.png" alt="CNM Tanoso" className="w-16 h-16 rounded-full object-cover" />
               </div>
@@ -159,10 +157,13 @@ export default function LoginPage() {
                   <TabsTrigger value="applicant">Applicant</TabsTrigger>
                 </TabsList>
 
-                {/* Admin */}
+                {/* ── Admin tab: email only ── */}
                 <TabsContent value="admin">
                   <Form {...adminForm}>
-                    <form onSubmit={adminForm.handleSubmit(onSubmit)} className="space-y-5">
+                    <form
+                      onSubmit={adminForm.handleSubmit((v) => handleLogin(v.identifier, "", "admin"))}
+                      className="space-y-5"
+                    >
                       <FormField
                         control={adminForm.control}
                         name="identifier"
@@ -170,60 +171,96 @@ export default function LoginPage() {
                           <FormItem>
                             <FormLabel>Email Address</FormLabel>
                             <FormControl>
-                              <Input type="email" placeholder="admin@cnmtanoso.edu.gh" {...field} className="bg-background h-11" />
+                              <Input
+                                type="email"
+                                placeholder="admin@cnmtanoso.edu.gh"
+                                autoComplete="email"
+                                {...field}
+                                className="bg-background h-11"
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
-                      <Button type="submit" className="w-full h-11 text-sm font-semibold mt-4" disabled={loginMutation.isPending}>
-                        {loginMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Sign in as Admin"}
+                      <Button
+                        type="submit"
+                        className="w-full h-11 text-sm font-semibold"
+                        disabled={loginMutation.isPending}
+                      >
+                        {loginMutation.isPending
+                          ? <Loader2 className="h-4 w-4 animate-spin" />
+                          : "Sign in as Admin"}
                       </Button>
                     </form>
                   </Form>
                 </TabsContent>
 
-                {/* Panel / Interviewer */}
+                {/* ── Panel tab: email + password ── */}
                 <TabsContent value="interviewer">
-                  <Form {...adminForm}>
-                    <form onSubmit={adminForm.handleSubmit(onSubmit)} className="space-y-5">
+                  <Form {...panelForm}>
+                    <form
+                      onSubmit={panelForm.handleSubmit((v) => handleLogin(v.identifier, v.password, "interviewer"))}
+                      className="space-y-5"
+                    >
                       <FormField
-                        control={adminForm.control}
+                        control={panelForm.control}
                         name="identifier"
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel>Email Address</FormLabel>
                             <FormControl>
-                              <Input type="email" placeholder="panela@cnmtanoso.edu.gh" {...field} className="bg-background h-11" />
+                              <Input
+                                type="email"
+                                placeholder="panela@cnmtanoso.edu.gh"
+                                autoComplete="email"
+                                {...field}
+                                className="bg-background h-11"
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
                       <FormField
-                        control={adminForm.control}
+                        control={panelForm.control}
                         name="password"
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel>Password</FormLabel>
                             <FormControl>
-                              <Input type="password" placeholder="••••••••" {...field} className="bg-background h-11" />
+                              <Input
+                                type="password"
+                                placeholder="••••••••"
+                                autoComplete="current-password"
+                                {...field}
+                                className="bg-background h-11"
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
-                      <Button type="submit" className="w-full h-11 text-sm font-semibold mt-4" disabled={loginMutation.isPending}>
-                        {loginMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Access Panel"}
+                      <Button
+                        type="submit"
+                        className="w-full h-11 text-sm font-semibold"
+                        disabled={loginMutation.isPending}
+                      >
+                        {loginMutation.isPending
+                          ? <Loader2 className="h-4 w-4 animate-spin" />
+                          : "Access Panel"}
                       </Button>
                     </form>
                   </Form>
                 </TabsContent>
 
-                {/* Applicant */}
+                {/* ── Applicant tab: MOH PIN + password ── */}
                 <TabsContent value="applicant">
                   <Form {...applicantForm}>
-                    <form onSubmit={applicantForm.handleSubmit(onSubmit)} className="space-y-5">
+                    <form
+                      onSubmit={applicantForm.handleSubmit((v) => handleLogin(v.identifier, v.password, "applicant"))}
+                      className="space-y-5"
+                    >
                       <FormField
                         control={applicantForm.control}
                         name="identifier"
@@ -231,7 +268,12 @@ export default function LoginPage() {
                           <FormItem>
                             <FormLabel>MOH PIN</FormLabel>
                             <FormControl>
-                              <Input placeholder="e.g. MOH001001" {...field} className="bg-background h-11" />
+                              <Input
+                                placeholder="e.g. MOH001001"
+                                autoComplete="username"
+                                {...field}
+                                className="bg-background h-11"
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -242,20 +284,33 @@ export default function LoginPage() {
                         name="password"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Serial Number / Password</FormLabel>
+                            <FormLabel>Password</FormLabel>
                             <FormControl>
-                              <Input type="password" placeholder="e.g. SN-987654" {...field} className="bg-background h-11" />
+                              <Input
+                                type="password"
+                                placeholder="••••••••"
+                                autoComplete="current-password"
+                                {...field}
+                                className="bg-background h-11"
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
-                      <Button type="submit" className="w-full h-11 text-sm font-semibold mt-4" disabled={loginMutation.isPending}>
-                        {loginMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Check My Status"}
+                      <Button
+                        type="submit"
+                        className="w-full h-11 text-sm font-semibold"
+                        disabled={loginMutation.isPending}
+                      >
+                        {loginMutation.isPending
+                          ? <Loader2 className="h-4 w-4 animate-spin" />
+                          : "Check My Status"}
                       </Button>
                     </form>
                   </Form>
                 </TabsContent>
+
               </Tabs>
             </CardContent>
           </Card>
