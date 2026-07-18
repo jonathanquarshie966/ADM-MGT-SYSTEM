@@ -27,9 +27,9 @@ const adminSchema = z.object({
   password: z.string().min(1, "Password is required"),
 })
 
-// Panel interviewers — email + password
+// Panel interviewers — username + password
 const panelSchema = z.object({
-  identifier: z.string().email("Enter a valid email address"),
+  identifier: z.string().min(1, "Username is required"),
   password: z.string().min(1, "Password is required"),
 })
 
@@ -227,12 +227,11 @@ export default function LoginPage() {
                         name="identifier"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Email Address</FormLabel>
+                            <FormLabel>Username</FormLabel>
                             <FormControl>
                               <Input
-                                type="email"
-                                placeholder="panela@cnmtanoso.edu.gh"
-                                autoComplete="email"
+                                placeholder="e.g. interviewer_a"
+                                autoComplete="username"
                                 {...field}
                                 className="bg-background h-11"
                               />
