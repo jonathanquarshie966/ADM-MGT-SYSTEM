@@ -1,7 +1,8 @@
 import * as React from "react"
-import { Search, Download, Plus, FileSpreadsheet, Loader2, Trash2, CheckSquare, Square } from "lucide-react"
+import { Search, Plus, FileSpreadsheet, Loader2, Trash2, CheckSquare, Square, RefreshCw } from "lucide-react"
 import {
   useListApplicants, useCreateApplicant, useImportApplicants, useDeleteApplicant,
+  useBulkUpdateApplicantStatus,
   getListApplicantsQueryKey,
 } from "@workspace/api-client-react/api"
 import { Link } from "wouter"
@@ -53,6 +54,7 @@ export default function ApplicantsPage() {
   // Selection state
   const [selected, setSelected] = React.useState<Set<number>>(new Set())
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = React.useState(false)
+  const [bulkStatus, setBulkStatus] = React.useState("")
 
   React.useEffect(() => {
     const t = setTimeout(() => { setDebouncedSearch(search); setPage(1) }, 500)
@@ -95,6 +97,23 @@ export default function ApplicantsPage() {
       onError: (e: any) => toast({ variant: "destructive", title: "Error", description: e?.data?.error || "Failed to delete" }),
     },
   })
+
+  const bulkStatusMutation = useBulkUpdateApplicantStatus({
+    mutation: {
+      onSuccess: (r) => {
+        queryClient.invalidateQueries({ queryKey: getListApplicantsQueryKey() })
+        setSelected(new Set())
+        setBulkStatus("")
+        toast({ title: `${r.updated} applicant${r.updated !== 1 ? "s" : ""} updated to "${r.status}"` })
+      },
+      onError: () => toast({ variant: "destructive", title: "Failed to update statuses" }),
+    },
+  })
+
+  const handleBulkStatusApply = () => {
+    if (!bulkStatus || selected.size === 0) return
+    bulkStatusMutation.mutate({ data: { ids: [...selected], status: bulkStatus } })
+  }
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault()
@@ -198,18 +217,42 @@ export default function ApplicantsPage() {
 
         {/* Bulk action bar */}
         {selected.size > 0 && (
-          <div className="px-4 py-2.5 bg-destructive/5 border-b border-destructive/20 flex items-center gap-3">
-            <span className="text-sm font-semibold text-destructive">{selected.size} selected</span>
+          <div className="px-4 py-2.5 bg-primary/5 border-b border-primary/20 flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-primary shrink-0">{selected.size} selected</span>
+
+            {/* Bulk status changer */}
+            <div className="flex items-center gap-2 flex-1 min-w-0">
+              <Select value={bulkStatus} onValueChange={setBulkStatus}>
+                <SelectTrigger className="h-7 text-xs bg-background w-52">
+                  <SelectValue placeholder="Change status to…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {STATUSES.map(s => <SelectItem key={s} value={s} className="text-xs">{s}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Button
+                size="sm"
+                className="h-7 text-xs flex items-center gap-1.5"
+                onClick={handleBulkStatusApply}
+                disabled={!bulkStatus || bulkStatusMutation.isPending}
+              >
+                {bulkStatusMutation.isPending
+                  ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  : <RefreshCw className="h-3.5 w-3.5" />}
+                Apply
+              </Button>
+            </div>
+
             <Button
               size="sm" variant="destructive"
               className="h-7 text-xs flex items-center gap-1.5"
               onClick={() => setShowBulkDeleteConfirm(true)}
               disabled={deleteApplicant.isPending}
             >
-              <Trash2 className="h-3.5 w-3.5" /> Delete Selected
+              <Trash2 className="h-3.5 w-3.5" /> Delete
             </Button>
-            <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={() => setSelected(new Set())}>
-              Clear selection
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setSelected(new Set()); setBulkStatus("") }}>
+              Clear
             </Button>
           </div>
         )}

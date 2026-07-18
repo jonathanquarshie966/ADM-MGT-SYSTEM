@@ -326,6 +326,34 @@ router.delete("/applicants/:id", requireAuth, requireAdmin, async (req, res): Pr
   res.json({ success: true, message: "Applicant deleted" });
 });
 
+// PATCH /applicants/bulk-status — change status for multiple applicants at once
+router.patch("/applicants/bulk-status", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const { ids, status } = req.body as { ids: number[]; status: string };
+  if (!Array.isArray(ids) || ids.length === 0) {
+    res.status(400).json({ error: "ids array required" });
+    return;
+  }
+  if (!status) {
+    res.status(400).json({ error: "status required" });
+    return;
+  }
+
+  const { inArray } = await import("drizzle-orm");
+  await db
+    .update(applicantsTable)
+    .set({ status: status as typeof applicantsTable.status._.data })
+    .where(inArray(applicantsTable.id, ids));
+
+  await logAudit(
+    "BULK_UPDATE_STATUS",
+    actorName(req.user),
+    `Bulk changed ${ids.length} applicant(s) status to "${status}"`,
+    "applicant"
+  );
+
+  res.json({ updated: ids.length, status });
+});
+
 router.patch("/applicants/:id/status", requireAuth, requireAdmin, async (req, res): Promise<void> => {
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(rawId, 10);

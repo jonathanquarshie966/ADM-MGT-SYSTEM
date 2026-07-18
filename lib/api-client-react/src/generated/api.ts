@@ -1306,6 +1306,54 @@ export const useUpdateApplicantStatus = <TError = ErrorType<unknown>,
       return useMutation(getUpdateApplicantStatusMutationOptions(options));
     }
 
+// ── Bulk status update ──────────────────────────────────────────────────────
+
+export const getBulkUpdateApplicantStatusUrl = () => `/api/applicants/bulk-status`
+
+export const bulkUpdateApplicantStatus = async (
+  body: { ids: number[]; status: string },
+  options?: RequestInit
+): Promise<{ updated: number; status: string }> => {
+  return customFetch<{ updated: number; status: string }>(getBulkUpdateApplicantStatusUrl(), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(body),
+  });
+};
+
+export const useBulkUpdateApplicantStatus = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof bulkUpdateApplicantStatus>>,
+      TError,
+      { data: { ids: number[]; status: string } },
+      TContext
+    >;
+  }
+): UseMutationResult<
+  Awaited<ReturnType<typeof bulkUpdateApplicantStatus>>,
+  TError,
+  { data: { ids: number[]; status: string } },
+  TContext
+> => {
+  const mutationKey = ['bulkUpdateApplicantStatus'];
+  const { mutation: mutationOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof bulkUpdateApplicantStatus>>,
+    { data: { ids: number[]; status: string } }
+  > = ({ data }) => bulkUpdateApplicantStatus(data);
+
+  return useMutation({ mutationFn, ...mutationOptions });
+};
+
+// ────────────────────────────────────────────────────────────────────────────
+
 export const getListSchedulesUrl = () => {
 
 
