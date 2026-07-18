@@ -28,25 +28,32 @@ router.get("/scores/lock-status", requireAuth, async (req, res): Promise<void> =
 });
 
 router.post("/scores/lock", requireAuth, requireAdmin, async (req, res): Promise<void> => {
-  await db
-    .insert(settingsTable)
-    .values({ key: LOCK_KEY, value: "true" })
-    .onConflictDoUpdate({ target: settingsTable.key, set: { value: "true" } });
-
-  const now = new Date().toISOString();
-  await db
-    .insert(settingsTable)
-    .values({ key: "scores_locked_at", value: now })
-    .onConflictDoUpdate({ target: settingsTable.key, set: { value: now } });
+  const { locked } = req.body as { locked?: boolean };
+  const shouldLock = locked !== false; // default to locking if not specified
 
   await db
     .insert(settingsTable)
-    .values({ key: "scores_locked_by", value: req.user!.name })
-    .onConflictDoUpdate({ target: settingsTable.key, set: { value: req.user!.name } });
+    .values({ key: LOCK_KEY, value: shouldLock ? "true" : "false" })
+    .onConflictDoUpdate({ target: settingsTable.key, set: { value: shouldLock ? "true" : "false" } });
 
-  await logAudit("LOCK_SCORES", actorName(req.user), "Interview scores locked by administrator", "scores");
+  if (shouldLock) {
+    const now = new Date().toISOString();
+    await db
+      .insert(settingsTable)
+      .values({ key: "scores_locked_at", value: now })
+      .onConflictDoUpdate({ target: settingsTable.key, set: { value: now } });
 
-  res.json({ success: true, message: "Scores locked successfully" });
+    await db
+      .insert(settingsTable)
+      .values({ key: "scores_locked_by", value: req.user!.name })
+      .onConflictDoUpdate({ target: settingsTable.key, set: { value: req.user!.name } });
+  }
+
+  const action = shouldLock ? "LOCK_SCORES" : "UNLOCK_SCORES";
+  const message = shouldLock ? "Interview scores locked by administrator" : "Interview scores unlocked by administrator";
+  await logAudit(action, actorName(req.user), message, "scores");
+
+  res.json({ success: true, message: shouldLock ? "Scores locked successfully" : "Scores unlocked successfully" });
 });
 
 // Map interviewer role → assigned panel label
