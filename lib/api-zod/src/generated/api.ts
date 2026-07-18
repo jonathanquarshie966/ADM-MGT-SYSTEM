@@ -655,6 +655,46 @@ export const GetScoreLockStatusResponse = zod.object({
 
 
 /**
+ * @summary List all applicants with panel assignment info (admin only)
+ */
+export const ListApplicantsForPanelAssignmentQueryParams = zod.object({
+  "search": zod.coerce.string().optional(),
+  "programme": zod.coerce.string().optional(),
+  "interviewDate": zod.coerce.string().optional(),
+  "assignedPanel": zod.coerce.string().optional()
+})
+
+export const ListApplicantsForPanelAssignmentResponseItem = zod.object({
+  "id": zod.number(),
+  "mohPin": zod.string(),
+  "serialNumber": zod.string().nullish(),
+  "surname": zod.string(),
+  "firstName": zod.string(),
+  "programme": zod.string(),
+  "gender": zod.string(),
+  "interviewDate": zod.string().nullish(),
+  "interviewGroup": zod.string().nullish(),
+  "assignedPanel": zod.string().nullish(),
+  "status": zod.string()
+})
+export const ListApplicantsForPanelAssignmentResponse = zod.array(ListApplicantsForPanelAssignmentResponseItem)
+
+
+/**
+ * @summary Bulk assign applicants to a panel (admin only)
+ */
+export const BulkAssignPanelBody = zod.object({
+  "applicantIds": zod.array(zod.number()),
+  "panel": zod.string().nullable()
+})
+
+export const BulkAssignPanelResponse = zod.object({
+  "updated": zod.number(),
+  "panel": zod.string().nullable()
+})
+
+
+/**
  * @summary Get global aptitude test and interview schedule settings
  */
 export const GetAptitudeSettingsResponse = zod.object({

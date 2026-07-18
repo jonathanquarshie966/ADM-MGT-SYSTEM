@@ -20,6 +20,7 @@ import AuditLogPage from '@/pages/admin/audit';
 import UsersPage from '@/pages/admin/users';
 import AccommodationPage from '@/pages/admin/accommodation';
 import AssessmentSettingsPage from '@/pages/admin/assessment-settings';
+import PanelAssignmentPage from '@/pages/admin/panel-assignment';
 
 import InterviewerDashboard from '@/pages/interviewer/dashboard';
 import AssignedApplicantsPage from '@/pages/interviewer/assigned-applicants';
@@ -75,6 +76,7 @@ function App() {
           <ProtectedRoute path="/admin/users" component={UsersPage} role="admin" />
           <ProtectedRoute path="/admin/accommodation" component={AccommodationPage} role="admin" />
           <ProtectedRoute path="/admin/settings" component={AssessmentSettingsPage} role="admin" />
+          <ProtectedRoute path="/admin/panel-assignment" component={PanelAssignmentPage} role="admin" />
           
           {/* Interviewer Routes */}
           <ProtectedRoute path="/interviewer/dashboard" component={InterviewerDashboard} role="interviewer" />

@@ -16,6 +16,7 @@ import {
   UserCog,
   BedDouble,
   Settings,
+  UsersRound,
 } from "lucide-react"
 import { useLogout } from "@workspace/api-client-react/api"
 
@@ -28,10 +29,11 @@ const ADMIN_LINKS = [
   { href: "/admin/merit",      label: "Merit List",       icon: Award },
   { href: "/admin/reports",    label: "Reports",          icon: BarChart },
   { href: "/admin/sms",        label: "Bulk SMS",         icon: MessageSquare },
-  { href: "/admin/audit",          label: "Audit Log",          icon: History },
-  { href: "/admin/accommodation",  label: "Accommodation",      icon: BedDouble },
-  { href: "/admin/settings",       label: "Schedule Settings",  icon: Settings },
-  { href: "/admin/users",          label: "User Accounts",      icon: UserCog },
+  { href: "/admin/panel-assignment", label: "Panel Assignment",   icon: UsersRound },
+  { href: "/admin/audit",           label: "Audit Log",          icon: History },
+  { href: "/admin/accommodation",   label: "Accommodation",      icon: BedDouble },
+  { href: "/admin/settings",        label: "Schedule Settings",  icon: Settings },
+  { href: "/admin/users",           label: "User Accounts",      icon: UserCog },
 ]
 
 const INTERVIEWER_LINKS = [

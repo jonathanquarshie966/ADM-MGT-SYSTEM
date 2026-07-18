@@ -351,6 +351,36 @@ export interface ApplicantScoreSummary {
   averageTotal: number | null;
 }
 
+export interface PanelAssignmentApplicant {
+  id: number;
+  mohPin: string;
+  /** @nullable */
+  serialNumber?: string | null;
+  surname: string;
+  firstName: string;
+  programme: string;
+  gender: string;
+  /** @nullable */
+  interviewDate?: string | null;
+  /** @nullable */
+  interviewGroup?: string | null;
+  /** @nullable */
+  assignedPanel?: string | null;
+  status: string;
+}
+
+export interface BulkPanelAssignInput {
+  applicantIds: number[];
+  /** @nullable */
+  panel: string | null;
+}
+
+export interface BulkPanelAssignResult {
+  updated: number;
+  /** @nullable */
+  panel: string | null;
+}
+
 export interface AptitudeSettings {
   /** @nullable */
   aptitudeTestDate?: string | null;
@@ -669,6 +699,13 @@ export const ListApplicantsSortDir = {
   asc: 'asc',
   desc: 'desc',
 } as const;
+
+export type ListApplicantsForPanelAssignmentParams = {
+search?: string;
+programme?: string;
+interviewDate?: string;
+assignedPanel?: string;
+};
 
 export type ListAccommodationRequestsParams = {
 search?: string;

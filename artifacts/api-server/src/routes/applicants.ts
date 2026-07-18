@@ -81,6 +81,80 @@ router.get("/applicants", requireAuth, async (req, res): Promise<void> => {
   });
 });
 
+// ── Panel Assignment ─────────────────────────────────────────────────────────
+
+// GET /applicants/panel-assignment — admin view with panel info
+router.get("/applicants/panel-assignment", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const { search, programme, interviewDate, assignedPanel } = req.query as Record<string, string>;
+
+  let query = db.select({
+    id: applicantsTable.id,
+    mohPin: applicantsTable.mohPin,
+    serialNumber: applicantsTable.serialNumber,
+    surname: applicantsTable.surname,
+    firstName: applicantsTable.firstName,
+    programme: applicantsTable.programme,
+    gender: applicantsTable.gender,
+    interviewDate: applicantsTable.interviewDate,
+    interviewGroup: applicantsTable.interviewGroup,
+    assignedPanel: applicantsTable.assignedPanel,
+    status: applicantsTable.status,
+  }).from(applicantsTable).$dynamic();
+
+  const conditions = [];
+  if (search) {
+    conditions.push(
+      or(
+        ilike(applicantsTable.surname, `%${search}%`),
+        ilike(applicantsTable.firstName, `%${search}%`),
+        ilike(applicantsTable.mohPin, `%${search}%`),
+      ) as ReturnType<typeof eq>,
+    );
+  }
+  if (programme) conditions.push(eq(applicantsTable.programme, programme));
+  if (interviewDate) conditions.push(eq(applicantsTable.interviewDate, interviewDate));
+  if (assignedPanel === "unassigned") {
+    conditions.push(sql`${applicantsTable.assignedPanel} IS NULL`);
+  } else if (assignedPanel) {
+    conditions.push(eq(applicantsTable.assignedPanel, assignedPanel));
+  }
+
+  if (conditions.length) query = query.where(and(...conditions));
+
+  const rows = await query.orderBy(asc(applicantsTable.surname));
+  res.json(rows);
+});
+
+// PATCH /applicants/panel-assignment — bulk assign/reassign/unassign
+router.patch("/applicants/panel-assignment", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const { applicantIds, panel } = req.body as {
+    applicantIds: number[];
+    panel: string | null; // "Panel A" | "Panel B" | null (null = unassign)
+  };
+
+  if (!Array.isArray(applicantIds) || applicantIds.length === 0) {
+    res.status(400).json({ error: "applicantIds must be a non-empty array" });
+    return;
+  }
+  const validPanels = ["Panel A", "Panel B", null];
+  if (!validPanels.includes(panel)) {
+    res.status(400).json({ error: "panel must be 'Panel A', 'Panel B', or null" });
+    return;
+  }
+
+  await db
+    .update(applicantsTable)
+    .set({ assignedPanel: panel })
+    .where(sql`${applicantsTable.id} = ANY(ARRAY[${sql.join(applicantIds.map(id => sql`${id}`), sql`, `)}]::int[])`);
+
+  const action = panel ? `Assigned ${applicantIds.length} applicant(s) to ${panel}` : `Unassigned ${applicantIds.length} applicant(s) from panel`;
+  await logAudit("ASSIGN_PANEL", actorName(req.user), action, "applicant");
+
+  res.json({ updated: applicantIds.length, panel });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 router.post("/applicants", requireAuth, requireAdmin, async (req, res): Promise<void> => {
   const body = req.body as {
     mohPin: string;

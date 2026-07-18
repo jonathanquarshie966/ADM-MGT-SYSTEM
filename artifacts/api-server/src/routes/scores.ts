@@ -49,10 +49,18 @@ router.post("/scores/lock", requireAuth, requireAdmin, async (req, res): Promise
   res.json({ success: true, message: "Scores locked successfully" });
 });
 
+// Map interviewer role → assigned panel label
+const ROLE_TO_PANEL: Record<string, string> = {
+  interviewer_a: "Panel A",
+  interviewer_b: "Panel B",
+  interviewer_c: "Panel C",
+};
+
 router.get("/scores/my-applicants", requireAuth, requireInterviewer, async (req, res): Promise<void> => {
   const interviewer = req.user!;
+  const myPanel = ROLE_TO_PANEL[interviewer.role];
 
-  // All applicants — interviewers see all and score each
+  // Only applicants assigned to THIS interviewer's panel
   const applicants = await db
     .select({
       id: applicantsTable.id,
@@ -62,11 +70,17 @@ router.get("/scores/my-applicants", requireAuth, requireInterviewer, async (req,
       programme: applicantsTable.programme,
       interviewDate: applicantsTable.interviewDate,
       interviewGroup: applicantsTable.interviewGroup,
+      assignedPanel: applicantsTable.assignedPanel,
     })
     .from(applicantsTable)
-    .where(eq(applicantsTable.status, "Invited for Interview"));
+    .where(
+      and(
+        eq(applicantsTable.status, "Invited for Interview"),
+        eq(applicantsTable.assignedPanel, myPanel),
+      ),
+    );
 
-  // Find which ones this interviewer has scored
+  // Find which ones this interviewer has already scored
   const scoredRows = await db
     .select({ applicantId: interviewScoresTable.applicantId })
     .from(interviewScoresTable)
@@ -157,6 +171,19 @@ router.get("/scores/:applicantId", requireAuth, requireInterviewer, async (req, 
   }
 
   const interviewer = req.user!;
+  const myPanel = ROLE_TO_PANEL[interviewer.role];
+
+  // Enforce panel access — interviewer can only score their panel's applicants
+  const [applicant] = await db
+    .select({ assignedPanel: applicantsTable.assignedPanel })
+    .from(applicantsTable)
+    .where(eq(applicantsTable.id, applicantId))
+    .limit(1);
+
+  if (!applicant || applicant.assignedPanel !== myPanel) {
+    res.status(403).json({ error: "This applicant is not assigned to your panel" });
+    return;
+  }
 
   const [score] = await db
     .select()
@@ -215,6 +242,19 @@ router.put("/scores/:applicantId", requireAuth, requireInterviewer, async (req, 
   }
 
   const interviewer = req.user!;
+  const myPanel = ROLE_TO_PANEL[interviewer.role];
+
+  // Enforce panel access
+  const [applicant] = await db
+    .select({ assignedPanel: applicantsTable.assignedPanel })
+    .from(applicantsTable)
+    .where(eq(applicantsTable.id, applicantId))
+    .limit(1);
+
+  if (!applicant || applicant.assignedPanel !== myPanel) {
+    res.status(403).json({ error: "This applicant is not assigned to your panel" });
+    return;
+  }
   const { appearance, communicationSkills, professionalAttitude, knowledgeCriticalThinking, generalPerformance } = req.body as Record<string, number>;
 
   const values = {

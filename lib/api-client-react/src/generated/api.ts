@@ -38,6 +38,8 @@ import type {
   AuditPage,
   AuthResult,
   BulkAptitudeInput,
+  BulkPanelAssignInput,
+  BulkPanelAssignResult,
   CreateAccommodationInput,
   CreatePanelUserInput,
   DailyProgress,
@@ -51,11 +53,13 @@ import type {
   InterviewScore,
   InterviewScoreInput,
   ListAccommodationRequestsParams,
+  ListApplicantsForPanelAssignmentParams,
   ListApplicantsParams,
   ListAuditLogsParams,
   LoginInput,
   MeritBucket,
   MeritEntry,
+  PanelAssignmentApplicant,
   PanelUser,
   ProgrammeCount,
   ReportSummary,
@@ -2489,6 +2493,161 @@ export function useGetScoreLockStatus<TData = Awaited<ReturnType<typeof getScore
 
 
 
+
+export const getListApplicantsForPanelAssignmentUrl = (params?: ListApplicantsForPanelAssignmentParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/applicants/panel-assignment?${stringifiedParams}` : `/api/applicants/panel-assignment`
+}
+
+/**
+ * @summary List all applicants with panel assignment info (admin only)
+ */
+export const listApplicantsForPanelAssignment = async (params?: ListApplicantsForPanelAssignmentParams, options?: RequestInit): Promise<PanelAssignmentApplicant[]> => {
+
+  return customFetch<PanelAssignmentApplicant[]>(getListApplicantsForPanelAssignmentUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListApplicantsForPanelAssignmentQueryKey = (params?: ListApplicantsForPanelAssignmentParams,) => {
+    return [
+    `/api/applicants/panel-assignment`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListApplicantsForPanelAssignmentQueryOptions = <TData = Awaited<ReturnType<typeof listApplicantsForPanelAssignment>>, TError = ErrorType<unknown>>(params?: ListApplicantsForPanelAssignmentParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listApplicantsForPanelAssignment>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListApplicantsForPanelAssignmentQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listApplicantsForPanelAssignment>>> = ({ signal }) => listApplicantsForPanelAssignment(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listApplicantsForPanelAssignment>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListApplicantsForPanelAssignmentQueryResult = NonNullable<Awaited<ReturnType<typeof listApplicantsForPanelAssignment>>>
+export type ListApplicantsForPanelAssignmentQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all applicants with panel assignment info (admin only)
+ */
+
+export function useListApplicantsForPanelAssignment<TData = Awaited<ReturnType<typeof listApplicantsForPanelAssignment>>, TError = ErrorType<unknown>>(
+ params?: ListApplicantsForPanelAssignmentParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listApplicantsForPanelAssignment>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListApplicantsForPanelAssignmentQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getBulkAssignPanelUrl = () => {
+
+
+
+
+  return `/api/applicants/panel-assignment`
+}
+
+/**
+ * @summary Bulk assign applicants to a panel (admin only)
+ */
+export const bulkAssignPanel = async (bulkPanelAssignInput: BulkPanelAssignInput, options?: RequestInit): Promise<BulkPanelAssignResult> => {
+
+  return customFetch<BulkPanelAssignResult>(getBulkAssignPanelUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(bulkPanelAssignInput)
+  }
+);}
+
+
+
+
+
+export const getBulkAssignPanelMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkAssignPanel>>, TError,{data: BodyType<BulkPanelAssignInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkAssignPanel>>, TError,{data: BodyType<BulkPanelAssignInput>}, TContext> => {
+
+const mutationKey = ['bulkAssignPanel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkAssignPanel>>, {data: BodyType<BulkPanelAssignInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  bulkAssignPanel(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkAssignPanelMutationResult = NonNullable<Awaited<ReturnType<typeof bulkAssignPanel>>>
+    export type BulkAssignPanelMutationBody = BodyType<BulkPanelAssignInput>
+    export type BulkAssignPanelMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Bulk assign applicants to a panel (admin only)
+ */
+export const useBulkAssignPanel = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkAssignPanel>>, TError,{data: BodyType<BulkPanelAssignInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof bulkAssignPanel>>,
+        TError,
+        {data: BodyType<BulkPanelAssignInput>},
+        TContext
+      > => {
+      return useMutation(getBulkAssignPanelMutationOptions(options));
+    }
 
 export const getGetAptitudeSettingsUrl = () => {
 

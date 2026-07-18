@@ -670,6 +670,55 @@ paths:
               schema:
                 $ref: "#/components/schemas/ScoreLockStatus"
 
+  /applicants/panel-assignment:
+    get:
+      operationId: listApplicantsForPanelAssignment
+      tags: [applicants]
+      summary: List all applicants with panel assignment info (admin only)
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: programme
+          in: query
+          schema:
+            type: string
+        - name: interviewDate
+          in: query
+          schema:
+            type: string
+        - name: assignedPanel
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Applicants with panel info
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PanelAssignmentApplicant"
+    patch:
+      operationId: bulkAssignPanel
+      tags: [applicants]
+      summary: Bulk assign applicants to a panel (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkPanelAssignInput"
+      responses:
+        "200":
+          description: Updated count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkPanelAssignResult"
+
   /settings/aptitude:
     get:
       operationId: getAptitudeSettings
@@ -1573,6 +1622,55 @@ components:
           type: number
         grandTotal:
           type: number
+
+    PanelAssignmentApplicant:
+      type: object
+      required: [id, mohPin, surname, firstName, programme, gender, status]
+      properties:
+        id:
+          type: integer
+        mohPin:
+          type: string
+        serialNumber:
+          type: ["string", "null"]
+        surname:
+          type: string
+        firstName:
+          type: string
+        programme:
+          type: string
+        gender:
+          type: string
+        interviewDate:
+          type: ["string", "null"]
+        interviewGroup:
+          type: ["string", "null"]
+        assignedPanel:
+          type: ["string", "null"]
+        status:
+          type: string
+
+    BulkPanelAssignInput:
+      type: object
+      required: [applicantIds, panel]
+      properties:
+        applicantIds:
+          type: array
+          items:
+            type: integer
+        panel:
+          nullable: true
+          type: ["string", "null"]
+
+    BulkPanelAssignResult:
+      type: object
+      required: [updated, panel]
+      properties:
+        updated:
+          type: integer
+        panel:
+          nullable: true
+          type: ["string", "null"]
 
     AptitudeSettings:
       type: object
