@@ -15,13 +15,18 @@ const APTITUDE_KEYS = [
   "interview_instructions",
 ];
 
-/** Returns "YYYY-MM-DD" for the day before the given ISO date string, or null. */
+/** Returns "YYYY-MM-DD" for the day before the given ISO date string, or null.
+ *  Uses pure local arithmetic to avoid UTC offset shifting the result. */
 function dayBefore(isoDate: string | null): string | null {
   if (!isoDate) return null;
-  const d = new Date(isoDate + "T00:00:00");
-  if (isNaN(d.getTime())) return null;
-  d.setDate(d.getDate() - 1);
-  return d.toISOString().slice(0, 10);
+  const parts = isoDate.split("-").map(Number);
+  if (parts.length !== 3) return null;
+  const [y, m, d] = parts;
+  const prev = new Date(y, m - 1, d - 1);           // local, month 0-indexed
+  const yy = prev.getFullYear();
+  const mm = String(prev.getMonth() + 1).padStart(2, "0");
+  const dd = String(prev.getDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
 }
 
 async function getSetting(key: string): Promise<string | null> {

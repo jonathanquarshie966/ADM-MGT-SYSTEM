@@ -243,7 +243,7 @@ export default function ApplicantPortal() {
                 <InfoRow label="Date"           value={withDay(settings?.aptitudeTestDate)} />
                 <InfoRow label="Reporting Time" value="2:00 PM" />
                 <InfoRow label="Time"           value={settings?.aptitudeTestTime} />
-                <InfoRow label="Venue"          value={settings?.aptitudeTestVenue} />
+                <InfoRow label="Venue"          value="College of Nursing and Midwifery, Tanoso – Ahafo Region" />
                 <Countdown dateStr={settings?.aptitudeTestDate} accent="amber" />
                 {settings?.aptitudeTestInstructions && (
                   <div className="mt-4 bg-amber-50 border border-amber-100 rounded-lg p-3 text-sm text-amber-900">

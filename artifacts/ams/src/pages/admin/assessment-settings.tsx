@@ -16,13 +16,17 @@ function fmtDate(iso?: string | null) {
   return d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
 }
 
-/** Returns YYYY-MM-DD for the day before an ISO date string */
+/** Returns YYYY-MM-DD for the day before an ISO date string (local arithmetic, no UTC shift). */
 function dayBefore(iso: string) {
   if (!iso) return ""
-  const d = new Date(iso + "T00:00:00")
-  if (isNaN(d.getTime())) return ""
-  d.setDate(d.getDate() - 1)
-  return d.toISOString().slice(0, 10)
+  const parts = iso.split("-").map(Number)
+  if (parts.length !== 3) return ""
+  const [y, m, d] = parts
+  const prev = new Date(y, m - 1, d - 1)
+  const yy = prev.getFullYear()
+  const mm = String(prev.getMonth() + 1).padStart(2, "0")
+  const dd = String(prev.getDate()).padStart(2, "0")
+  return `${yy}-${mm}-${dd}`
 }
 
 export default function AssessmentSettingsPage() {
