@@ -14,10 +14,16 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     return;
   }
 
+  // Accept email or username as identifier
+  const { or } = await import("drizzle-orm");
   const [user] = await db
     .select()
     .from(usersTable)
-    .where(eq(usersTable.username, identifier))
+    .where(
+      identifier.includes("@")
+        ? eq(usersTable.email, identifier)
+        : or(eq(usersTable.username, identifier), eq(usersTable.email, identifier))!
+    )
     .limit(1);
 
   if (!user || !bcrypt.compareSync(password, user.passwordHash)) {

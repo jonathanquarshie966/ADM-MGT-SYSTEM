@@ -168,9 +168,9 @@ export default function LoginPage() {
                         name="identifier"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Username</FormLabel>
+                            <FormLabel>Email Address</FormLabel>
                             <FormControl>
-                              <Input placeholder="admin" {...field} className="bg-background h-11" />
+                              <Input type="email" placeholder="admin@cnmtanoso.edu.gh" {...field} className="bg-background h-11" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -205,9 +205,9 @@ export default function LoginPage() {
                         name="identifier"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Interviewer ID</FormLabel>
+                            <FormLabel>Email Address</FormLabel>
                             <FormControl>
-                              <Input placeholder="interviewer_a" {...field} className="bg-background h-11" />
+                              <Input type="email" placeholder="panela@cnmtanoso.edu.gh" {...field} className="bg-background h-11" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -218,9 +218,9 @@ export default function LoginPage() {
                         name="password"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>PIN Code</FormLabel>
+                            <FormLabel>Password</FormLabel>
                             <FormControl>
-                              <Input type="password" placeholder="••••" {...field} className="bg-background h-11" />
+                              <Input type="password" placeholder="••••••••" {...field} className="bg-background h-11" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
