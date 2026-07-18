@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useLogin } from "@workspace/api-client-react/api"
 import { useAuth } from "@/hooks/use-auth"
-import { ShieldCheck, Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -36,7 +36,7 @@ export default function LoginPage() {
   const { login } = useAuth()
   const loginMutation = useLogin()
   const { toast } = useToast()
-  
+
   const [activeTab, setActiveTab] = useState<"admin" | "interviewer" | "applicant">("admin")
 
   const adminForm = useForm<z.infer<typeof adminSchema>>({
@@ -52,23 +52,12 @@ export default function LoginPage() {
   const onSubmit = async (values: { identifier: string; password: string }) => {
     try {
       const response = await loginMutation.mutateAsync({
-        data: {
-          identifier: values.identifier,
-          password: values.password,
-          role: activeTab,
-        },
+        data: { identifier: values.identifier, password: values.password, role: activeTab },
       })
-      
       login(response.token)
-      
-      // Redirect based on role returned
-      if (response.user.role === "admin") {
-        setLocation("/admin/dashboard")
-      } else if (response.user.role === "applicant") {
-        setLocation("/portal/status")
-      } else {
-        setLocation("/interviewer/dashboard")
-      }
+      if (response.user.role === "admin") setLocation("/admin/dashboard")
+      else if (response.user.role === "applicant") setLocation("/portal/status")
+      else setLocation("/interviewer/dashboard")
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -80,43 +69,97 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-[100dvh] flex flex-col md:flex-row bg-background">
-      {/* Brand Side */}
-      <div className="flex-1 bg-primary text-primary-foreground p-8 flex flex-col justify-center items-center relative overflow-hidden">
-        {/* Subtle pattern background */}
-        <div className="absolute inset-0 opacity-5 pointer-events-none" 
-             style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, white 1px, transparent 0)', backgroundSize: '32px 32px' }}>
-        </div>
-        
-        <div className="relative z-10 max-w-md text-center">
-          <ShieldCheck className="w-24 h-24 mx-auto mb-8 text-primary-foreground/90" />
-          <h1 className="text-4xl font-bold tracking-tight mb-4">Admissions Management System</h1>
-          <p className="text-primary-foreground/80 text-lg leading-relaxed">
-            College of Nursing and Midwifery, Tanoso
-          </p>
-          <div className="mt-12 inline-block px-4 py-1.5 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 text-sm font-medium">
-            2026/2027 Admissions Cycle
+
+      {/* ── Brand panel ─────────────────────────────────────────────────── */}
+      <div
+        className="flex-1 flex flex-col justify-center items-center relative overflow-hidden p-8"
+        style={{
+          background: "linear-gradient(160deg, hsl(142 65% 18%) 0%, hsl(142 58% 26%) 60%, hsl(142 55% 30%) 100%)",
+        }}
+      >
+        {/* Subtle dot pattern */}
+        <div
+          className="absolute inset-0 pointer-events-none opacity-[0.06]"
+          style={{
+            backgroundImage: "radial-gradient(circle at 2px 2px, white 1.5px, transparent 0)",
+            backgroundSize: "28px 28px",
+          }}
+        />
+
+        {/* Gold top-bar accent */}
+        <div className="absolute top-0 left-0 right-0 h-1" style={{ background: "hsl(43 90% 42%)" }} />
+
+        <div className="relative z-10 max-w-sm text-center text-white">
+          {/* Logo */}
+          <div className="flex justify-center mb-7">
+            <div
+              className="rounded-full p-2 shadow-2xl"
+              style={{ background: "rgba(255,255,255,0.12)", backdropFilter: "blur(2px)" }}
+            >
+              <img
+                src="/logo.png"
+                alt="College of Nursing and Midwifery, Tanoso"
+                className="w-36 h-36 rounded-full object-cover drop-shadow-xl"
+              />
+            </div>
           </div>
+
+          <h1 className="text-3xl font-extrabold tracking-tight leading-tight mb-3">
+            Admissions Management<br />System
+          </h1>
+          <p className="text-white/75 text-base leading-relaxed">
+            College of Nursing and Midwifery
+          </p>
+          <p className="text-white/60 text-sm mt-0.5">Tanoso – Ahafo Region</p>
+
+          {/* Gold motto strip */}
+          <div
+            className="mt-8 inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-semibold tracking-wide shadow-md"
+            style={{
+              background: "hsl(43 90% 42%)",
+              color: "hsl(142 65% 10%)",
+            }}
+          >
+            <span>✦</span>
+            <span>Service with Dedication</span>
+            <span>✦</span>
+          </div>
+
+          <p
+            className="mt-6 inline-block px-4 py-1.5 rounded-full border text-xs font-medium tracking-widest uppercase"
+            style={{ borderColor: "rgba(255,255,255,0.25)", color: "rgba(255,255,255,0.7)" }}
+          >
+            2026 / 2027 Admissions Cycle
+          </p>
         </div>
       </div>
 
-      {/* Login Side */}
+      {/* ── Login panel ─────────────────────────────────────────────────── */}
       <div className="flex-1 flex items-center justify-center p-8 bg-background">
         <div className="w-full max-w-md">
           <Card className="border-none shadow-none md:shadow-lg md:border bg-card">
-            <CardHeader className="space-y-2 text-center md:text-left">
-              <CardTitle className="text-3xl font-bold tracking-tight text-foreground">Welcome Back</CardTitle>
-              <CardDescription className="text-muted-foreground text-base">
-                Please select your role and sign in to continue.
+            <CardHeader className="space-y-2 text-center md:text-left pb-4">
+              {/* Logo visible on mobile when brand panel is above */}
+              <div className="flex justify-center md:hidden mb-2">
+                <img src="/logo.png" alt="CNM Tanoso" className="w-16 h-16 rounded-full object-cover" />
+              </div>
+              <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
+                Welcome Back
+              </CardTitle>
+              <CardDescription className="text-muted-foreground">
+                Select your role and sign in to continue.
               </CardDescription>
             </CardHeader>
+
             <CardContent>
               <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-full">
-                <TabsList className="grid w-full grid-cols-3 mb-8 bg-muted">
+                <TabsList className="grid w-full grid-cols-3 mb-7 bg-muted">
                   <TabsTrigger value="admin">Admin</TabsTrigger>
                   <TabsTrigger value="interviewer">Panel</TabsTrigger>
                   <TabsTrigger value="applicant">Applicant</TabsTrigger>
                 </TabsList>
 
+                {/* Admin */}
                 <TabsContent value="admin">
                   <Form {...adminForm}>
                     <form onSubmit={adminForm.handleSubmit(onSubmit)} className="space-y-5">
@@ -125,9 +168,9 @@ export default function LoginPage() {
                         name="identifier"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="text-foreground">Username</FormLabel>
+                            <FormLabel>Username</FormLabel>
                             <FormControl>
-                              <Input placeholder="admin" {...field} className="bg-background h-12" />
+                              <Input placeholder="admin" {...field} className="bg-background h-11" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -138,25 +181,22 @@ export default function LoginPage() {
                         name="password"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="text-foreground">Password</FormLabel>
+                            <FormLabel>Password</FormLabel>
                             <FormControl>
-                              <Input type="password" placeholder="••••••••" {...field} className="bg-background h-12" />
+                              <Input type="password" placeholder="••••••••" {...field} className="bg-background h-11" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
-                      <Button 
-                        type="submit" 
-                        className="w-full h-12 text-base font-medium mt-6" 
-                        disabled={loginMutation.isPending}
-                      >
-                        {loginMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : "Sign in as Admin"}
+                      <Button type="submit" className="w-full h-11 text-sm font-semibold mt-4" disabled={loginMutation.isPending}>
+                        {loginMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Sign in as Admin"}
                       </Button>
                     </form>
                   </Form>
                 </TabsContent>
 
+                {/* Panel / Interviewer */}
                 <TabsContent value="interviewer">
                   <Form {...adminForm}>
                     <form onSubmit={adminForm.handleSubmit(onSubmit)} className="space-y-5">
@@ -165,9 +205,9 @@ export default function LoginPage() {
                         name="identifier"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="text-foreground">Interviewer ID</FormLabel>
+                            <FormLabel>Interviewer ID</FormLabel>
                             <FormControl>
-                              <Input placeholder="panel_a" {...field} className="bg-background h-12" />
+                              <Input placeholder="interviewer_a" {...field} className="bg-background h-11" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -178,25 +218,22 @@ export default function LoginPage() {
                         name="password"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="text-foreground">PIN Code</FormLabel>
+                            <FormLabel>PIN Code</FormLabel>
                             <FormControl>
-                              <Input type="password" placeholder="••••" {...field} className="bg-background h-12" />
+                              <Input type="password" placeholder="••••" {...field} className="bg-background h-11" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
-                      <Button 
-                        type="submit" 
-                        className="w-full h-12 text-base font-medium mt-6" 
-                        disabled={loginMutation.isPending}
-                      >
-                        {loginMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : "Access Panel"}
+                      <Button type="submit" className="w-full h-11 text-sm font-semibold mt-4" disabled={loginMutation.isPending}>
+                        {loginMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Access Panel"}
                       </Button>
                     </form>
                   </Form>
                 </TabsContent>
 
+                {/* Applicant */}
                 <TabsContent value="applicant">
                   <Form {...applicantForm}>
                     <form onSubmit={applicantForm.handleSubmit(onSubmit)} className="space-y-5">
@@ -205,9 +242,9 @@ export default function LoginPage() {
                         name="identifier"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="text-foreground">MOH PIN</FormLabel>
+                            <FormLabel>MOH PIN</FormLabel>
                             <FormControl>
-                              <Input placeholder="e.g. 123456789" {...field} className="bg-background h-12" />
+                              <Input placeholder="e.g. MOH001001" {...field} className="bg-background h-11" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -218,20 +255,16 @@ export default function LoginPage() {
                         name="password"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="text-foreground">Serial Number</FormLabel>
+                            <FormLabel>Serial Number / Password</FormLabel>
                             <FormControl>
-                              <Input type="password" placeholder="e.g. SN-987654" {...field} className="bg-background h-12" />
+                              <Input type="password" placeholder="e.g. SN-987654" {...field} className="bg-background h-11" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
-                      <Button 
-                        type="submit" 
-                        className="w-full h-12 text-base font-medium mt-6" 
-                        disabled={loginMutation.isPending}
-                      >
-                        {loginMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : "Check Status"}
+                      <Button type="submit" className="w-full h-11 text-sm font-semibold mt-4" disabled={loginMutation.isPending}>
+                        {loginMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Check My Status"}
                       </Button>
                     </form>
                   </Form>

@@ -12,44 +12,44 @@ import {
   MessageSquare,
   History,
   LogOut,
-  ShieldCheck,
   Building,
 } from "lucide-react"
 import { useLogout } from "@workspace/api-client-react/api"
 
 const ADMIN_LINKS = [
-  { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/admin/applicants", label: "Applicants", icon: Users },
-  { href: "/admin/schedules", label: "Schedules", icon: CalendarDays },
-  { href: "/admin/aptitude", label: "Aptitude Scores", icon: ClipboardCheck },
-  { href: "/admin/scores", label: "Interview Scores", icon: FileSpreadsheet },
-  { href: "/admin/merit", label: "Merit List", icon: Award },
-  { href: "/admin/reports", label: "Reports", icon: BarChart },
-  { href: "/admin/sms", label: "Bulk SMS", icon: MessageSquare },
-  { href: "/admin/audit", label: "Audit Log", icon: History },
+  { href: "/admin/dashboard",  label: "Dashboard",       icon: LayoutDashboard },
+  { href: "/admin/applicants", label: "Applicants",       icon: Users },
+  { href: "/admin/schedules",  label: "Schedules",        icon: CalendarDays },
+  { href: "/admin/aptitude",   label: "Aptitude Scores",  icon: ClipboardCheck },
+  { href: "/admin/scores",     label: "Interview Scores", icon: FileSpreadsheet },
+  { href: "/admin/merit",      label: "Merit List",       icon: Award },
+  { href: "/admin/reports",    label: "Reports",          icon: BarChart },
+  { href: "/admin/sms",        label: "Bulk SMS",         icon: MessageSquare },
+  { href: "/admin/audit",      label: "Audit Log",        icon: History },
 ]
 
 const INTERVIEWER_LINKS = [
-  { href: "/interviewer/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/interviewer/dashboard",  label: "Dashboard",          icon: LayoutDashboard },
   { href: "/interviewer/applicants", label: "Assigned Applicants", icon: Users },
 ]
 
-export default function AppLayout({ children, requiredRole }: { children: React.ReactNode; requiredRole?: string }) {
+export default function AppLayout({
+  children,
+  requiredRole,
+}: {
+  children: React.ReactNode
+  requiredRole?: string
+}) {
   const { user, isLoading, logout } = useAuth()
   const [location, setLocation] = useLocation()
   const logoutMutation = useLogout()
 
   const handleLogout = async () => {
-    try {
-      await logoutMutation.mutateAsync()
-    } catch (e) {}
+    try { await logoutMutation.mutateAsync() } catch {}
     logout()
     setLocation("/login")
   }
 
-  const links = user?.role === "admin" ? ADMIN_LINKS : INTERVIEWER_LINKS
-
-  // While the auth token is being verified, show a full-screen spinner
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -58,7 +58,6 @@ export default function AppLayout({ children, requiredRole }: { children: React.
     )
   }
 
-  // No authenticated user → redirect to login
   if (!user) {
     setLocation("/login")
     return null
@@ -66,7 +65,7 @@ export default function AppLayout({ children, requiredRole }: { children: React.
 
   // Role-based guard
   if (requiredRole) {
-    const isAdmin = user.role === "admin"
+    const isAdmin       = user.role === "admin"
     const isInterviewer = user.role.startsWith("interviewer")
     if (requiredRole === "admin" && !isAdmin) {
       setLocation(isInterviewer ? "/interviewer/dashboard" : "/login")
@@ -78,22 +77,43 @@ export default function AppLayout({ children, requiredRole }: { children: React.
     }
   }
 
+  const links = user.role === "admin" ? ADMIN_LINKS : INTERVIEWER_LINKS
+
   return (
     <div className="flex h-screen w-full bg-accent/30 overflow-hidden">
-      {/* Sidebar */}
+
+      {/* ── Sidebar ──────────────────────────────────────────────────────── */}
       <div className="hidden w-64 flex-col bg-sidebar text-sidebar-foreground md:flex shrink-0 shadow-lg z-10">
-        <div className="flex h-16 items-center px-6 border-b border-sidebar-border bg-sidebar-primary/10">
-          <ShieldCheck className="mr-2 h-6 w-6 text-sidebar-primary-foreground" />
-          <span className="font-bold tracking-tight text-white">AMS Portal</span>
+
+        {/* Logo header */}
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-sidebar-border"
+             style={{ background: "linear-gradient(135deg, hsl(142 65% 14%) 0%, hsl(142 65% 18%) 100%)" }}>
+          <img
+            src="/logo.png"
+            alt="CNM Tanoso"
+            className="h-11 w-11 rounded-full object-cover ring-2 shrink-0"
+            style={{ ringColor: "hsl(43 90% 42% / 0.7)" }}
+          />
+          <div className="overflow-hidden leading-tight">
+            <p className="text-xs font-bold text-white truncate">CNM Tanoso</p>
+            <p className="text-[10px] truncate" style={{ color: "hsl(43 90% 65%)" }}>
+              Admissions Portal
+            </p>
+          </div>
         </div>
-        
+
+        {/* Gold accent line */}
+        <div className="h-0.5 shrink-0" style={{ background: "hsl(43 90% 42%)" }} />
+
+        {/* Nav links */}
         <div className="flex-1 overflow-y-auto py-4">
-          <div className="px-4 mb-4">
-            <p className="text-xs font-semibold text-sidebar-foreground/50 uppercase tracking-wider">
+          <div className="px-4 mb-3">
+            <p className="text-[10px] font-semibold uppercase tracking-widest"
+               style={{ color: "hsl(43 90% 55%)" }}>
               {user.role === "admin" ? "Administration" : "Interviewer"}
             </p>
           </div>
-          <nav className="space-y-1 px-3">
+          <nav className="space-y-0.5 px-2">
             {links.map((link) => {
               const isActive = location.startsWith(link.href)
               return (
@@ -103,11 +123,12 @@ export default function AppLayout({ children, requiredRole }: { children: React.
                   className={cn(
                     "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                     isActive
-                      ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
-                      : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-white"
+                      ? "text-sidebar-primary-foreground font-semibold shadow-sm"
+                      : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-white",
                   )}
+                  style={isActive ? { background: "hsl(43 90% 42%)", color: "hsl(142 65% 10%)" } : {}}
                 >
-                  <link.icon className="h-4 w-4" />
+                  <link.icon className="h-4 w-4 shrink-0" />
                   {link.label}
                 </Link>
               )
@@ -115,19 +136,26 @@ export default function AppLayout({ children, requiredRole }: { children: React.
           </nav>
         </div>
 
-        <div className="border-t border-sidebar-border p-4 bg-sidebar-primary/5">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="h-8 w-8 rounded-full bg-sidebar-primary flex items-center justify-center text-white font-bold shrink-0">
-              {user.name.charAt(0)}
+        {/* User footer */}
+        <div className="border-t border-sidebar-border p-4"
+             style={{ background: "hsl(142 65% 14%)" }}>
+          <div className="flex items-center gap-3 mb-3">
+            <div
+              className="h-8 w-8 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
+              style={{ background: "hsl(43 90% 42%)", color: "hsl(142 65% 10%)" }}
+            >
+              {user.name.charAt(0).toUpperCase()}
             </div>
             <div className="overflow-hidden">
               <p className="truncate text-sm font-medium text-white">{user.name}</p>
-              <p className="truncate text-xs text-sidebar-foreground/60">{user.role}</p>
+              <p className="truncate text-[11px]" style={{ color: "hsl(43 90% 65%)" }}>
+                {user.role.replace(/_/g, " ")}
+              </p>
             </div>
           </div>
           <button
             onClick={handleLogout}
-            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-white transition-colors"
+            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-white transition-colors"
           >
             <LogOut className="h-4 w-4" />
             Logout
@@ -135,34 +163,38 @@ export default function AppLayout({ children, requiredRole }: { children: React.
         </div>
       </div>
 
-      {/* Main Content */}
+      {/* ── Main content ─────────────────────────────────────────────────── */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Mobile Header */}
-        <header className="flex h-16 items-center justify-between border-b bg-card px-6 md:hidden">
+
+        {/* Mobile header */}
+        <header className="flex h-14 items-center justify-between border-b bg-card px-4 md:hidden shadow-sm">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-primary" />
-            <span className="font-bold text-foreground">AMS</span>
+            <img src="/logo.png" alt="CNM" className="h-8 w-8 rounded-full object-cover" />
+            <span className="font-bold text-foreground text-sm">AMS Portal</span>
           </div>
           <button onClick={handleLogout} className="text-sm font-medium text-muted-foreground">
             Logout
           </button>
         </header>
 
-        {/* Top bar for desktop */}
-        <header className="hidden h-16 items-center justify-between border-b bg-card px-8 md:flex shrink-0">
-          <div className="flex items-center text-sm text-muted-foreground">
-            <Building className="mr-2 h-4 w-4" />
+        {/* Desktop top-bar */}
+        <header className="hidden h-14 items-center justify-between border-b bg-card px-8 md:flex shrink-0">
+          <div className="flex items-center text-sm text-muted-foreground gap-2">
+            <Building className="h-4 w-4" />
             College of Nursing and Midwifery, Tanoso
           </div>
-          <div className="flex items-center gap-4">
-            <div className="text-sm">
-              <span className="text-muted-foreground">Academic Year:</span>{" "}
-              <span className="font-medium text-foreground">2026/2027</span>
-            </div>
+          <div className="flex items-center gap-4 text-sm">
+            <span className="text-muted-foreground">Academic Year:</span>
+            <span
+              className="font-semibold px-3 py-0.5 rounded-full text-xs"
+              style={{ background: "hsl(43 90% 42% / 0.12)", color: "hsl(43 70% 32%)" }}
+            >
+              2026 / 2027
+            </span>
           </div>
         </header>
 
-        {/* Page Content */}
+        {/* Page content */}
         <main className="flex-1 overflow-y-auto p-4 md:p-8">
           <div className="mx-auto max-w-6xl">
             {children}
