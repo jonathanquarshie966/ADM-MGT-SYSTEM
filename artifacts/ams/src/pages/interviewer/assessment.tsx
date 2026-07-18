@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useRoute, useLocation } from "wouter"
-import { useGetApplicant, useGetInterviewScore, useUpsertInterviewScore, useGetScoreLockStatus, useGetAptitudeScore } from "@workspace/api-client-react/api"
+import { useGetApplicant, useGetInterviewScore, useUpsertInterviewScore, useGetAptitudeScore } from "@workspace/api-client-react/api"
 import { useToast } from "@/hooks/use-toast"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"

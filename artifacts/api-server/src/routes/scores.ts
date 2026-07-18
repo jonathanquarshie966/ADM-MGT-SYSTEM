@@ -6,54 +6,33 @@ import { logAudit, actorName } from "../lib/audit";
 
 const router: IRouter = Router();
 
-const LOCK_KEY = "scores_locked";
+const DEADLINE_KEY = "scoring_deadline";
 
-async function isScoresLocked(): Promise<boolean> {
-  const [setting] = await db.select().from(settingsTable).where(eq(settingsTable.key, LOCK_KEY));
-  return setting?.value === "true";
+/** Returns true if a deadline has been set and it has already passed. */
+async function isScoringClosed(): Promise<boolean> {
+  const [setting] = await db.select().from(settingsTable).where(eq(settingsTable.key, DEADLINE_KEY));
+  if (!setting?.value) return false;
+  return new Date() > new Date(setting.value);
 }
 
-router.get("/scores/lock-status", requireAuth, async (req, res): Promise<void> => {
-  const [setting] = await db.select().from(settingsTable).where(eq(settingsTable.key, LOCK_KEY));
-  const locked = setting?.value === "true";
-
-  const [lockedAtSetting] = await db.select().from(settingsTable).where(eq(settingsTable.key, "scores_locked_at"));
-  const [lockedBySetting] = await db.select().from(settingsTable).where(eq(settingsTable.key, "scores_locked_by"));
-
-  res.json({
-    locked,
-    lockedAt: lockedAtSetting?.value ?? null,
-    lockedBy: lockedBySetting?.value ?? null,
-  });
+router.get("/scores/scoring-deadline", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const [setting] = await db.select().from(settingsTable).where(eq(settingsTable.key, DEADLINE_KEY));
+  res.json({ deadline: setting?.value ?? null });
 });
 
-router.post("/scores/lock", requireAuth, requireAdmin, async (req, res): Promise<void> => {
-  const { locked } = req.body as { locked?: boolean };
-  const shouldLock = locked !== false; // default to locking if not specified
-
-  await db
-    .insert(settingsTable)
-    .values({ key: LOCK_KEY, value: shouldLock ? "true" : "false" })
-    .onConflictDoUpdate({ target: settingsTable.key, set: { value: shouldLock ? "true" : "false" } });
-
-  if (shouldLock) {
-    const now = new Date().toISOString();
+router.put("/scores/scoring-deadline", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const { deadline } = req.body as { deadline: string | null };
+  if (deadline) {
     await db
       .insert(settingsTable)
-      .values({ key: "scores_locked_at", value: now })
-      .onConflictDoUpdate({ target: settingsTable.key, set: { value: now } });
-
-    await db
-      .insert(settingsTable)
-      .values({ key: "scores_locked_by", value: req.user!.name })
-      .onConflictDoUpdate({ target: settingsTable.key, set: { value: req.user!.name } });
+      .values({ key: DEADLINE_KEY, value: deadline })
+      .onConflictDoUpdate({ target: settingsTable.key, set: { value: deadline } });
+    await logAudit("SET_SCORING_DEADLINE", actorName(req.user), `Scoring deadline set to ${deadline}`, "scores");
+  } else {
+    await db.delete(settingsTable).where(eq(settingsTable.key, DEADLINE_KEY));
+    await logAudit("CLEAR_SCORING_DEADLINE", actorName(req.user), "Scoring deadline cleared", "scores");
   }
-
-  const action = shouldLock ? "LOCK_SCORES" : "UNLOCK_SCORES";
-  const message = shouldLock ? "Interview scores locked by administrator" : "Interview scores unlocked by administrator";
-  await logAudit(action, actorName(req.user), message, "scores");
-
-  res.json({ success: true, message: shouldLock ? "Scores locked successfully" : "Scores unlocked successfully" });
+  res.json({ deadline: deadline ?? null });
 });
 
 // Map interviewer role → assigned panel label
@@ -192,6 +171,8 @@ router.get("/scores/:applicantId", requireAuth, requireInterviewer, async (req, 
     .from(interviewScoresTable)
     .where(and(eq(interviewScoresTable.applicantId, applicantId), eq(interviewScoresTable.interviewerId, interviewer.id)));
 
+  const closed = await isScoringClosed();
+
   if (!score) {
     res.json({
       applicantId,
@@ -202,7 +183,7 @@ router.get("/scores/:applicantId", requireAuth, requireInterviewer, async (req, 
       knowledgeCriticalThinking: 0,
       generalPerformance: 0,
       total: 0,
-      locked: await isScoresLocked(),
+      locked: closed,
       updatedAt: null,
     });
     return;
@@ -224,7 +205,7 @@ router.get("/scores/:applicantId", requireAuth, requireInterviewer, async (req, 
     knowledgeCriticalThinking: parseFloat(score.knowledgeCriticalThinking),
     generalPerformance: parseFloat(score.generalPerformance),
     total,
-    locked: await isScoresLocked(),
+    locked: closed,
     updatedAt: score.updatedAt.toISOString(),
   });
 });
@@ -237,9 +218,9 @@ router.put("/scores/:applicantId", requireAuth, requireInterviewer, async (req, 
     return;
   }
 
-  const locked = await isScoresLocked();
-  if (locked) {
-    res.status(403).json({ error: "Scores are locked and cannot be edited" });
+  const closed = await isScoringClosed();
+  if (closed) {
+    res.status(403).json({ error: "Scoring deadline has passed. Scores cannot be edited." });
     return;
   }
 
