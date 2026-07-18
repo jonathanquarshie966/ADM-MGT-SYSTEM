@@ -1,5 +1,13 @@
 import * as React from "react"
-import { useListSchedules, useCreateSchedule, useDeleteSchedule, useAssignApplicantsToSchedule, getListSchedulesQueryKey } from "@workspace/api-client-react/api"
+import {
+  useListSchedules,
+  useCreateSchedule,
+  useDeleteSchedule,
+  useAssignApplicantsToSchedule,
+  useListApplicantsForPanelAssignment,
+  getListSchedulesQueryKey,
+} from "@workspace/api-client-react/api"
+import type { Schedule, PanelAssignmentApplicant } from "@workspace/api-client-react/api"
 import { useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -7,13 +15,237 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
-import { Plus, Calendar, Clock, MapPin, Users, Trash2, UserPlus, Loader2, CheckSquare, Square } from "lucide-react"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Plus, Calendar, Clock, MapPin, Users, Trash2, UserPlus, Loader2, CheckSquare, Square, Search } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+
+// ── Assign Applicants Dialog ─────────────────────────────────────────────────
+function AssignDialog({
+  schedule,
+  onClose,
+}: {
+  schedule: Schedule
+  onClose: () => void
+}) {
+  const queryClient = useQueryClient()
+  const { toast } = useToast()
+  const [search, setSearch] = React.useState("")
+  const [selected, setSelected] = React.useState<Set<number>>(new Set())
+  const [filter, setFilter] = React.useState<"all" | "unscheduled" | "scheduled">("all")
+
+  // Fetch applicants filtered by the schedule's panel (if set)
+  const { data: applicants = [], isLoading } = useListApplicantsForPanelAssignment(
+    schedule.panel ? { assignedPanel: schedule.panel } : {},
+  )
+
+  const assignApplicants = useAssignApplicantsToSchedule({
+    mutation: {
+      onSuccess: (data: any) => {
+        queryClient.invalidateQueries({ queryKey: getListSchedulesQueryKey() })
+        toast({ title: "Applicants assigned", description: data?.message })
+        onClose()
+      },
+      onError: (e: any) =>
+        toast({ variant: "destructive", title: "Error", description: e?.data?.error }),
+    },
+  })
+
+  // Derive "is already scheduled" from whether they have an interviewDate set
+  const isScheduled = (a: PanelAssignmentApplicant) =>
+    !!a.interviewDate && a.interviewDate.trim() !== ""
+
+  const filtered = applicants.filter(a => {
+    const term = search.toLowerCase()
+    const matchSearch =
+      !search ||
+      `${a.firstName} ${a.surname}`.toLowerCase().includes(term) ||
+      a.mohPin.toLowerCase().includes(term) ||
+      a.programme.toLowerCase().includes(term)
+    const matchFilter =
+      filter === "all" ||
+      (filter === "unscheduled" && !isScheduled(a)) ||
+      (filter === "scheduled" && isScheduled(a))
+    return matchSearch && matchFilter
+  })
+
+  const allFilteredIds = filtered.map(a => a.id)
+  const allSelected = allFilteredIds.length > 0 && allFilteredIds.every(id => selected.has(id))
+
+  const toggleAll = () => {
+    setSelected(prev => {
+      const next = new Set(prev)
+      if (allSelected) { allFilteredIds.forEach(id => next.delete(id)) }
+      else { allFilteredIds.forEach(id => next.add(id)) }
+      return next
+    })
+  }
+
+  const toggleOne = (id: number) => {
+    setSelected(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  const handleAssignSelected = () => {
+    if (selected.size === 0) return
+    assignApplicants.mutate({ id: schedule.id, data: { applicantIds: [...selected], autoAssign: false } })
+  }
+
+  const handleAutoAssign = () => {
+    assignApplicants.mutate({ id: schedule.id, data: { applicantIds: [], autoAssign: true } })
+  }
+
+  const unscheduledCount = applicants.filter(a => !isScheduled(a)).length
+
+  return (
+    <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col">
+      <DialogHeader className="shrink-0">
+        <DialogTitle className="flex items-center gap-2">
+          <UserPlus className="h-5 w-5" /> Assign Applicants — {schedule.name}
+        </DialogTitle>
+        <p className="text-sm text-muted-foreground mt-1">
+          {schedule.panel
+            ? <>Showing applicants assigned to <strong>{schedule.panel}</strong>.</>
+            : <>No panel set on this schedule — showing all applicants.</>}
+        </p>
+      </DialogHeader>
+
+      {/* Summary strip */}
+      <div className="shrink-0 grid grid-cols-3 gap-3 py-2">
+        {[
+          { label: "Total", value: applicants.length, color: "text-foreground" },
+          { label: "Unscheduled", value: unscheduledCount, color: "text-amber-600" },
+          { label: "Scheduled", value: applicants.length - unscheduledCount, color: "text-green-600" },
+        ].map(s => (
+          <div key={s.label} className="bg-muted/30 border rounded-lg p-2.5 text-center">
+            <p className={`text-2xl font-black ${s.color}`}>{s.value}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{s.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Filters */}
+      <div className="shrink-0 flex gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search name, PIN or programme…"
+            className="pl-9 h-9"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+        <Select value={filter} onValueChange={v => setFilter(v as any)}>
+          <SelectTrigger className="w-[160px] h-9">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All</SelectItem>
+            <SelectItem value="unscheduled">Unscheduled only</SelectItem>
+            <SelectItem value="scheduled">Scheduled only</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Applicant table */}
+      <div className="flex-1 overflow-y-auto border rounded-lg min-h-0">
+        {isLoading ? (
+          <div className="flex items-center justify-center h-32">
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          </div>
+        ) : (
+          <Table>
+            <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur-sm z-10">
+              <TableRow>
+                <TableHead className="w-10">
+                  <button onClick={toggleAll} className="flex items-center justify-center">
+                    {allSelected
+                      ? <CheckSquare className="h-4 w-4 text-primary" />
+                      : <Square className="h-4 w-4 text-muted-foreground" />}
+                  </button>
+                </TableHead>
+                <TableHead>Applicant</TableHead>
+                <TableHead>Programme</TableHead>
+                <TableHead>Gender</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
+                    No applicants found.
+                  </TableCell>
+                </TableRow>
+              )}
+              {filtered.map(a => {
+                const scheduled = isScheduled(a)
+                return (
+                  <TableRow
+                    key={a.id}
+                    className={`cursor-pointer ${selected.has(a.id) ? "bg-primary/5" : ""}`}
+                    onClick={() => toggleOne(a.id)}
+                  >
+                    <TableCell onClick={e => e.stopPropagation()}>
+                      <button onClick={() => toggleOne(a.id)}>
+                        {selected.has(a.id)
+                          ? <CheckSquare className="h-4 w-4 text-primary" />
+                          : <Square className="h-4 w-4 text-muted-foreground" />}
+                      </button>
+                    </TableCell>
+                    <TableCell>
+                      <div className="font-medium">{a.firstName} {a.surname}</div>
+                      <div className="text-xs font-mono text-muted-foreground">{a.mohPin}</div>
+                    </TableCell>
+                    <TableCell className="text-sm">{a.programme}</TableCell>
+                    <TableCell className="text-sm">{a.gender}</TableCell>
+                    <TableCell>
+                      {scheduled ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700 border border-green-200">
+                          Scheduled · {a.interviewDate}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 border border-amber-200">
+                          Unscheduled
+                        </span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </div>
+
+      <DialogFooter className="shrink-0 flex-wrap gap-2">
+        <Button variant="outline" onClick={onClose} className="mr-auto">Cancel</Button>
+        <Button
+          variant="secondary"
+          onClick={handleAutoAssign}
+          disabled={assignApplicants.isPending || unscheduledCount === 0}
+          title={unscheduledCount === 0 ? "No unscheduled applicants" : undefined}
+        >
+          {assignApplicants.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+          Auto-Assign {unscheduledCount} Unscheduled
+        </Button>
+        <Button
+          onClick={handleAssignSelected}
+          disabled={assignApplicants.isPending || selected.size === 0}
+        >
+          {assignApplicants.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+          Assign {selected.size > 0 ? `${selected.size} Selected` : "Selected"}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  )
+}
 
 const PANELS = [
   { value: "Panel A", label: "Panel A (interviewer_a)" },
   { value: "Panel B", label: "Panel B (interviewer_b)" },
-  { value: "Panel C", label: "Panel C (interviewer_c)" },
 ]
 
 export default function SchedulesPage() {
@@ -23,7 +255,7 @@ export default function SchedulesPage() {
 
   const [showCreate, setShowCreate] = React.useState(false)
   const [form, setForm] = React.useState({ name: "", interviewDate: "", venue: "", time: "", panel: "", room: "", batch: "" })
-  const [assignScheduleId, setAssignScheduleId] = React.useState<number | null>(null)
+  const [assignSchedule, setAssignSchedule] = React.useState<Schedule | null>(null)
 
   // Selection state
   const [selected, setSelected] = React.useState<Set<number>>(new Set())
@@ -50,28 +282,12 @@ export default function SchedulesPage() {
     },
   })
 
-  const assignApplicants = useAssignApplicantsToSchedule({
-    mutation: {
-      onSuccess: (data: any) => {
-        queryClient.invalidateQueries({ queryKey: getListSchedulesQueryKey() })
-        setAssignScheduleId(null)
-        toast({ title: "Applicants assigned", description: data?.message })
-      },
-      onError: (e: any) => toast({ variant: "destructive", title: "Error", description: e?.data?.error }),
-    },
-  })
-
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.name || !form.interviewDate || !form.venue || !form.time) {
       toast({ variant: "destructive", title: "Fill in all required fields" }); return
     }
     createSchedule.mutate({ data: form })
-  }
-
-  const handleAssign = () => {
-    if (!assignScheduleId) return
-    assignApplicants.mutate({ id: assignScheduleId, data: { applicantIds: [], autoAssign: true } })
   }
 
   // Selection helpers
@@ -202,7 +418,7 @@ export default function SchedulesPage() {
                 </div>
               </div>
               <div className="mt-6 flex gap-2">
-                <Button variant="outline" size="sm" className="w-full flex items-center gap-2" onClick={() => setAssignScheduleId(schedule.id)}>
+                <Button variant="outline" size="sm" className="w-full flex items-center gap-2" onClick={() => setAssignSchedule(schedule)}>
                   <UserPlus className="h-4 w-4" /> Assign Applicants
                 </Button>
                 <Button
@@ -290,24 +506,10 @@ export default function SchedulesPage() {
       </Dialog>
 
       {/* ── Assign Applicants Dialog ── */}
-      <Dialog open={assignScheduleId !== null} onOpenChange={() => setAssignScheduleId(null)}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader><DialogTitle>Assign Applicants</DialogTitle></DialogHeader>
-          <div className="py-4 space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Auto-assign will move all <strong>unscheduled applicants</strong> into this schedule batch.
-            </p>
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
-              This will overwrite any existing schedule assignment for unscheduled applicants.
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAssignScheduleId(null)}>Cancel</Button>
-            <Button onClick={handleAssign} disabled={assignApplicants.isPending}>
-              {assignApplicants.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Auto-Assign All Unscheduled"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
+      <Dialog open={assignSchedule !== null} onOpenChange={() => setAssignSchedule(null)}>
+        {assignSchedule && (
+          <AssignDialog schedule={assignSchedule} onClose={() => setAssignSchedule(null)} />
+        )}
       </Dialog>
     </div>
   )
