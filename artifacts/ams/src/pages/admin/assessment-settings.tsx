@@ -122,74 +122,16 @@ export default function AssessmentSettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Aptitude Test details */}
-        <Card className="shadow-sm">
-          <CardHeader className="bg-amber-50 border-b border-amber-100">
-            <CardTitle className="flex items-center gap-2 text-amber-900">
-              <BookOpen className="h-5 w-5" /> Aptitude Test Details
-            </CardTitle>
-            <CardDescription className="text-amber-700">Venue, time, and instructions shown to applicants. Reporting time is fixed at 2:00 PM.</CardDescription>
-          </CardHeader>
-          <CardContent className="p-6 space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label>Test Start Time</Label>
-                <Input
-                  placeholder="e.g. 3:00 PM"
-                  value={form.aptitudeTestTime}
-                  onChange={e => setForm(f => ({ ...f, aptitudeTestTime: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Reporting Time</Label>
-                <Input value="2:00 PM" disabled className="bg-muted text-muted-foreground cursor-not-allowed" />
-              </div>
-              <div className="col-span-2 space-y-1.5">
-                <Label>Venue</Label>
-                <Input
-                  placeholder="e.g. College Main Auditorium"
-                  value={form.aptitudeTestVenue}
-                  onChange={e => setForm(f => ({ ...f, aptitudeTestVenue: e.target.value }))}
-                />
-              </div>
-              <div className="col-span-2 space-y-1.5">
-                <Label>Instructions for Applicants</Label>
-                <textarea
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[100px] resize-y"
-                  placeholder="e.g. Bring your MOH PIN card. No mobile phones allowed in the hall..."
-                  value={form.aptitudeTestInstructions}
-                  onChange={e => setForm(f => ({ ...f, aptitudeTestInstructions: e.target.value }))}
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Interview details */}
-        <Card className="shadow-sm">
-          <CardHeader className="bg-primary/5 border-b">
-            <CardTitle className="flex items-center gap-2">
-              <CalendarDays className="h-5 w-5 text-primary" /> Interview Details
-            </CardTitle>
-            <CardDescription>Reporting time and instructions for the interview day.</CardDescription>
-          </CardHeader>
-          <CardContent className="p-6 space-y-4">
-            <div className="space-y-1.5">
-              <Label>Reporting Time</Label>
-              <Input
-                placeholder="e.g. 7:30 AM"
-                value={form.interviewReportingTime}
-                onChange={e => setForm(f => ({ ...f, interviewReportingTime: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Instructions for Applicants</Label>
-              <textarea
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[100px] resize-y"
-                placeholder="e.g. Dress code is strictly formal. Bring your original certificates and national ID..."
-                value={form.interviewInstructions}
-                onChange={e => setForm(f => ({ ...f, interviewInstructions: e.target.value }))}
-              />
+        {/* Summary of fixed values */}
+        <Card className="shadow-sm border-dashed">
+          <CardContent className="p-5">
+            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">Fixed details (shown to applicants)</p>
+            <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+              <span className="text-muted-foreground">Test Reporting Time</span><span className="font-medium">2:00 PM</span>
+              <span className="text-muted-foreground">Test Start Time</span><span className="font-medium">4:00 PM</span>
+              <span className="text-muted-foreground">Test Venue</span><span className="font-medium">College ICT Lab</span>
+              <span className="text-muted-foreground">Interview Reporting</span><span className="font-medium">6:30 AM</span>
+              <span className="text-muted-foreground">Interview Venue</span><span className="font-medium col-span-1">College of Nursing and Midwifery, Tanoso</span>
             </div>
           </CardContent>
         </Card>
