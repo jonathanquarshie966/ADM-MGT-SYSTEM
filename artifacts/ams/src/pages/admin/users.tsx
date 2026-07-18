@@ -229,10 +229,6 @@ export default function UsersPage() {
                 </Select>
               </div>
               <div className="col-span-2 space-y-1.5">
-                <Label>Email</Label>
-                <Input type="email" placeholder="e.g. paneld@cnmtanoso.edu.gh" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
-              </div>
-              <div className="col-span-2 space-y-1.5">
                 <Label>Password * <span className="text-xs text-muted-foreground">(min 6 characters)</span></Label>
                 <Input type="password" placeholder="Set a strong password" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} />
               </div>
@@ -257,10 +253,6 @@ export default function UsersPage() {
             <div className="space-y-1.5">
               <Label>Full Name</Label>
               <Input value={editForm.name} onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Email</Label>
-              <Input type="email" value={editForm.email} onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))} />
             </div>
             <div className="space-y-1.5">
               <Label>New Password <span className="text-xs text-muted-foreground">(leave blank to keep current)</span></Label>
