@@ -1,5 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { initDb } from "./lib/init-db";
 
 const rawPort = process.env["PORT"];
 
@@ -14,6 +15,11 @@ const port = Number(rawPort);
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
+
+// Ensure all accounts exist with correct credentials before accepting traffic
+initDb().catch((err) => {
+  logger.error({ err }, "Database initialization failed");
+});
 
 app.listen(port, (err) => {
   if (err) {
