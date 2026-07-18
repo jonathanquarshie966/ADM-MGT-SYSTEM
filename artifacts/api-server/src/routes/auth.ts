@@ -26,13 +26,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     )
     .limit(1);
 
-  if (!user) {
-    res.status(401).json({ error: "Invalid credentials" });
-    return;
-  }
-
-  // Admin accounts bypass password check — email alone is sufficient
-  if (user.role !== "admin" && !bcrypt.compareSync(password, user.passwordHash)) {
+  if (!user || !bcrypt.compareSync(password, user.passwordHash)) {
     res.status(401).json({ error: "Invalid credentials" });
     return;
   }

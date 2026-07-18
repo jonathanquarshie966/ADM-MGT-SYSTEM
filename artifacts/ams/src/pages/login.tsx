@@ -21,9 +21,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
 
-// Admin — email only, no password
+// Admin — username + password
 const adminSchema = z.object({
-  identifier: z.string().email("Enter a valid email address"),
+  identifier: z.string().min(1, "Username is required"),
+  password: z.string().min(1, "Password is required"),
 })
 
 // Panel interviewers — email + password
@@ -47,7 +48,7 @@ export default function LoginPage() {
 
   const adminForm = useForm<z.infer<typeof adminSchema>>({
     resolver: zodResolver(adminSchema),
-    defaultValues: { identifier: "" },
+    defaultValues: { identifier: "", password: "" },
   })
 
   const panelForm = useForm<z.infer<typeof panelSchema>>({
@@ -157,11 +158,11 @@ export default function LoginPage() {
                   <TabsTrigger value="applicant">Applicant</TabsTrigger>
                 </TabsList>
 
-                {/* ── Admin tab: email only ── */}
+                {/* ── Admin tab: username + password ── */}
                 <TabsContent value="admin">
                   <Form {...adminForm}>
                     <form
-                      onSubmit={adminForm.handleSubmit((v) => handleLogin(v.identifier, "", "admin"))}
+                      onSubmit={adminForm.handleSubmit((v) => handleLogin(v.identifier, v.password, "admin"))}
                       className="space-y-5"
                     >
                       <FormField
@@ -169,12 +170,30 @@ export default function LoginPage() {
                         name="identifier"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Email Address</FormLabel>
+                            <FormLabel>Username</FormLabel>
                             <FormControl>
                               <Input
-                                type="email"
-                                placeholder="admin@cnmtanoso.edu.gh"
-                                autoComplete="email"
+                                placeholder="admin"
+                                autoComplete="username"
+                                {...field}
+                                className="bg-background h-11"
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={adminForm.control}
+                        name="password"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Password</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="password"
+                                placeholder="••••••••"
+                                autoComplete="current-password"
                                 {...field}
                                 className="bg-background h-11"
                               />
