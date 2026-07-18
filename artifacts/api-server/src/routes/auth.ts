@@ -8,9 +8,9 @@ import { logAudit } from "../lib/audit";
 const router: IRouter = Router();
 
 router.post("/auth/login", async (req, res): Promise<void> => {
-  const { identifier, password } = req.body as { identifier: string; password: string };
-  if (!identifier || !password) {
-    res.status(400).json({ error: "Missing identifier or password" });
+  const { identifier, password = "" } = req.body as { identifier: string; password?: string };
+  if (!identifier) {
+    res.status(400).json({ error: "Missing identifier" });
     return;
   }
 
@@ -26,7 +26,13 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     )
     .limit(1);
 
-  if (!user || !bcrypt.compareSync(password, user.passwordHash)) {
+  if (!user) {
+    res.status(401).json({ error: "Invalid credentials" });
+    return;
+  }
+
+  // Admin accounts bypass password check — email alone is sufficient
+  if (user.role !== "admin" && !bcrypt.compareSync(password, user.passwordHash)) {
     res.status(401).json({ error: "Invalid credentials" });
     return;
   }

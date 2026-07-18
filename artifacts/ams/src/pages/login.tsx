@@ -176,19 +176,6 @@ export default function LoginPage() {
                           </FormItem>
                         )}
                       />
-                      <FormField
-                        control={adminForm.control}
-                        name="password"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Password</FormLabel>
-                            <FormControl>
-                              <Input type="password" placeholder="••••••••" {...field} className="bg-background h-11" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
                       <Button type="submit" className="w-full h-11 text-sm font-semibold mt-4" disabled={loginMutation.isPending}>
                         {loginMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Sign in as Admin"}
                       </Button>
