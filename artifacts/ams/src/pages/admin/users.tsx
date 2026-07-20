@@ -25,7 +25,6 @@ const ROLES = [
   { value: "interviewer_a", label: "Panel A" },
   { value: "interviewer_b", label: "Panel B" },
   { value: "interviewer_c", label: "Panel C" },
-  { value: "accommodation", label: "Accommodation" },
 ]
 
 const PANEL_ROLES = ["interviewer_a", "interviewer_b", "interviewer_c"]

@@ -7,7 +7,7 @@ import { logAudit, actorName } from "../lib/audit";
 
 const router: IRouter = Router();
 
-const PANEL_ROLES = ["admin", "interviewer_a", "interviewer_b", "interviewer_c"] as const;
+const PANEL_ROLES = ["admin", "principal", "accommodation", "interviewer_a", "interviewer_b", "interviewer_c"] as const;
 
 function safeUser(u: typeof usersTable.$inferSelect) {
   return { id: u.id, username: u.username, name: u.name, email: u.email ?? null, role: u.role };
@@ -73,7 +73,7 @@ router.patch("/users/:id", requireAuth, requireAdmin, async (req, res): Promise<
     return;
   }
 
-  const { name, email, password } = req.body as { name?: string; email?: string; password?: string };
+  const { name, email, password, role } = req.body as { name?: string; email?: string; password?: string; role?: string };
   const updates: Partial<typeof usersTable.$inferInsert> = {};
 
   if (name) updates.name = name;
@@ -81,6 +81,12 @@ router.patch("/users/:id", requireAuth, requireAdmin, async (req, res): Promise<
   if (password) {
     if (password.length < 6) { res.status(400).json({ error: "Password must be at least 6 characters" }); return; }
     updates.passwordHash = bcrypt.hashSync(password, 10);
+  }
+  if (role) {
+    if (!PANEL_ROLES.includes(role as any)) {
+      res.status(400).json({ error: `Invalid role` }); return;
+    }
+    updates.role = role as typeof PANEL_ROLES[number];
   }
 
   const [updated] = await db.update(usersTable).set(updates).where(eq(usersTable.id, id)).returning();
