@@ -369,8 +369,14 @@ export default function SchedulesPage() {
     setBulkCreating(true)
     const [y, m, d] = bulkForm.startDate.split("-").map(Number)
     let created = 0
-    for (let i = 0; i < days; i++) {
-      const dt = new Date(y, m - 1, d + i)
+    let interviewDay = 0  // counts Mon–Fri days only
+    let calOffset = 0     // walks through calendar days
+    while (interviewDay < days) {
+      const dt = new Date(y, m - 1, d + calOffset)
+      calOffset++
+      const dow = dt.getDay() // 0=Sun, 6=Sat
+      if (dow === 0 || dow === 6) continue  // skip weekends
+      interviewDay++
       const dateStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`
       const displayDate = dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
       for (const panel of ["Panel A", "Panel B"]) {
@@ -378,7 +384,7 @@ export default function SchedulesPage() {
           await createSchedule.mutateAsync({
             data: {
               type: "interview",
-              name: `Interview Day ${i + 1} — ${displayDate} — ${panel}`,
+              name: `Interview Day ${interviewDay} — ${displayDate} — ${panel}`,
               interviewDate: dateStr,
               venue: bulkForm.venue,
               time: bulkForm.time,
