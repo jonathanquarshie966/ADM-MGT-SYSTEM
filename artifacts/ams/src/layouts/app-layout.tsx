@@ -1,3 +1,4 @@
+import * as React from "react"
 import { Link, useLocation } from "wouter"
 import { useAuth } from "@/hooks/use-auth"
 import { cn } from "@/lib/utils"
@@ -16,32 +17,42 @@ import {
   BedDouble,
   Settings,
   UsersRound,
+  KeyRound,
+  Eye,
+  EyeOff,
 } from "lucide-react"
 import { useLogout } from "@workspace/api-client-react/api"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { useToast } from "@/hooks/use-toast"
 
 const ADMIN_LINKS = [
-  { href: "/admin/dashboard",  label: "Dashboard",       icon: LayoutDashboard },
-  { href: "/admin/applicants", label: "Applicants",       icon: Users },
-  { href: "/admin/schedules",  label: "Schedules",        icon: CalendarDays },
-  { href: "/admin/aptitude",   label: "Aptitude Scores",  icon: ClipboardCheck },
-  { href: "/admin/scores",     label: "Interview Scores", icon: FileSpreadsheet },
-  { href: "/admin/merit",      label: "Merit List",       icon: Award },
-  { href: "/admin/reports",    label: "Reports",          icon: BarChart },
+  { href: "/admin/dashboard",        label: "Dashboard",          icon: LayoutDashboard },
+  { href: "/admin/applicants",       label: "Applicants",         icon: Users },
+  { href: "/admin/schedules",        label: "Schedules",          icon: CalendarDays },
+  { href: "/admin/aptitude",         label: "Aptitude Scores",    icon: ClipboardCheck },
+  { href: "/admin/scores",           label: "Interview Scores",   icon: FileSpreadsheet },
+  { href: "/admin/merit",            label: "Merit List",         icon: Award },
+  { href: "/admin/reports",          label: "Reports",            icon: BarChart },
   { href: "/admin/panel-assignment", label: "Panel Assignment",   icon: UsersRound },
-  { href: "/admin/audit",           label: "Audit Log",          icon: History },
-  { href: "/admin/accommodation",   label: "Accommodation",      icon: BedDouble },
-  { href: "/admin/settings",        label: "Schedule Settings",  icon: Settings },
-  { href: "/admin/users",           label: "User Accounts",      icon: UserCog },
+  { href: "/admin/audit",            label: "Audit Log",          icon: History },
+  { href: "/admin/accommodation",    label: "Accommodation",      icon: BedDouble },
+  { href: "/admin/settings",         label: "Schedule Settings",  icon: Settings },
+  { href: "/admin/users",            label: "User Accounts",      icon: UserCog },
 ]
 
 const INTERVIEWER_LINKS = [
-  { href: "/interviewer/dashboard",  label: "Dashboard",          icon: LayoutDashboard },
+  { href: "/interviewer/dashboard",  label: "Dashboard",           icon: LayoutDashboard },
   { href: "/interviewer/applicants", label: "Assigned Applicants", icon: Users },
 ]
 
 const ACCOMMODATION_LINKS = [
-  { href: "/accommodation/requests", label: "Accommodation",      icon: BedDouble },
+  { href: "/accommodation/requests", label: "Accommodation",       icon: BedDouble },
 ]
+
+const emptyCP = { current: "", next: "", confirm: "" }
 
 export default function AppLayout({
   children,
@@ -53,12 +64,83 @@ export default function AppLayout({
   const { user, isLoading, logout } = useAuth()
   const [location, setLocation] = useLocation()
   const logoutMutation = useLogout()
+  const { toast } = useToast()
+
+  const [showCP, setShowCP] = React.useState(false)
+  const [cpForm, setCpForm] = React.useState(emptyCP)
+  const [cpLoading, setCpLoading] = React.useState(false)
+  const [showCurrent, setShowCurrent] = React.useState(false)
+  const [showNew, setShowNew] = React.useState(false)
 
   const handleLogout = async () => {
     try { await logoutMutation.mutateAsync() } catch {}
     logout()
     setLocation("/login")
   }
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (cpForm.next.length < 6) {
+      toast({ variant: "destructive", title: "New password must be at least 6 characters" })
+      return
+    }
+    if (cpForm.next !== cpForm.confirm) {
+      toast({ variant: "destructive", title: "Passwords do not match" })
+      return
+    }
+    setCpLoading(true)
+    try {
+      const token = localStorage.getItem("ams_token")
+      const res = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ currentPassword: cpForm.current, newPassword: cpForm.next }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        toast({ variant: "destructive", title: "Failed", description: data.error || "Could not change password" })
+        return
+      }
+      toast({ title: "Password changed", description: "Your new password is active." })
+      setShowCP(false)
+      setCpForm(emptyCP)
+    } catch {
+      toast({ variant: "destructive", title: "Network error. Please try again." })
+    } finally {
+      setCpLoading(false)
+    }
+  }
+
+  // Role-based redirect — must run in effect, never during render
+  React.useEffect(() => {
+    if (isLoading) return
+    if (!user) { setLocation("/login"); return }
+    if (!requiredRole) return
+
+    const isAdmin         = user.role === "admin" || user.role === "principal"
+    const isInterviewer   = user.role.startsWith("interviewer")
+    const isAccommodation = user.role === "accommodation"
+
+    if (requiredRole === "admin" && !isAdmin) {
+      if (isInterviewer) setLocation("/interviewer/dashboard")
+      else if (isAccommodation) setLocation("/accommodation/requests")
+      else setLocation("/login")
+      return
+    }
+    if (requiredRole === "interviewer" && !isInterviewer) {
+      if (isAdmin) setLocation("/admin/dashboard")
+      else if (isAccommodation) setLocation("/accommodation/requests")
+      else setLocation("/login")
+      return
+    }
+    if (requiredRole === "accommodation" && !isAccommodation && !isAdmin) {
+      if (isInterviewer) setLocation("/interviewer/dashboard")
+      else setLocation("/login")
+    }
+  }, [isLoading, user, requiredRole])
 
   if (isLoading) {
     return (
@@ -68,35 +150,16 @@ export default function AppLayout({
     )
   }
 
-  if (!user) {
-    setLocation("/login")
-    return null
-  }
+  if (!user) return null
 
-  // Role-based guard
-  if (requiredRole) {
-    const isAdmin         = user.role === "admin" || user.role === "principal"
-    const isInterviewer   = user.role.startsWith("interviewer")
-    const isAccommodation = user.role === "accommodation"
+  // Determine if the current user is allowed in this section
+  const isAdmin         = user.role === "admin" || user.role === "principal"
+  const isInterviewer   = user.role.startsWith("interviewer")
+  const isAccommodation = user.role === "accommodation"
 
-    if (requiredRole === "admin" && !isAdmin) {
-      if (isInterviewer) setLocation("/interviewer/dashboard")
-      else if (isAccommodation) setLocation("/accommodation/requests")
-      else setLocation("/login")
-      return null
-    }
-    if (requiredRole === "interviewer" && !isInterviewer) {
-      if (isAdmin) setLocation("/admin/dashboard")
-      else if (isAccommodation) setLocation("/accommodation/requests")
-      else setLocation("/login")
-      return null
-    }
-    if (requiredRole === "accommodation" && !isAccommodation && !isAdmin) {
-      if (isInterviewer) setLocation("/interviewer/dashboard")
-      else setLocation("/login")
-      return null
-    }
-  }
+  if (requiredRole === "admin" && !isAdmin) return null
+  if (requiredRole === "interviewer" && !isInterviewer) return null
+  if (requiredRole === "accommodation" && !isAccommodation && !isAdmin) return null
 
   const links =
     (user.role === "admin" || user.role === "principal")
@@ -189,6 +252,13 @@ export default function AppLayout({
             </div>
           </div>
           <button
+            onClick={() => { setCpForm(emptyCP); setShowCurrent(false); setShowNew(false); setShowCP(true) }}
+            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-white transition-colors mb-1"
+          >
+            <KeyRound className="h-4 w-4" />
+            Change My Password
+          </button>
+          <button
             onClick={handleLogout}
             className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-white transition-colors"
           >
@@ -236,6 +306,78 @@ export default function AppLayout({
           </div>
         </main>
       </div>
+
+      {/* ── Change My Password Dialog ─────────────────────────────────────── */}
+      <Dialog open={showCP} onOpenChange={open => { if (!open) setShowCP(false) }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5 text-primary" />
+              Change My Password
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleChangePassword} className="space-y-4 pt-1">
+            <div className="space-y-1.5">
+              <Label>Current Password</Label>
+              <div className="relative">
+                <Input
+                  type={showCurrent ? "text" : "password"}
+                  placeholder="Enter your current password"
+                  value={cpForm.current}
+                  onChange={e => setCpForm(f => ({ ...f, current: e.target.value }))}
+                  required
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  onClick={() => setShowCurrent(v => !v)}
+                  tabIndex={-1}
+                >
+                  {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>New Password</Label>
+              <div className="relative">
+                <Input
+                  type={showNew ? "text" : "password"}
+                  placeholder="At least 6 characters"
+                  value={cpForm.next}
+                  onChange={e => setCpForm(f => ({ ...f, next: e.target.value }))}
+                  required
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  onClick={() => setShowNew(v => !v)}
+                  tabIndex={-1}
+                >
+                  {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Confirm New Password</Label>
+              <Input
+                type="password"
+                placeholder="Repeat new password"
+                value={cpForm.confirm}
+                onChange={e => setCpForm(f => ({ ...f, confirm: e.target.value }))}
+                required
+              />
+            </div>
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setShowCP(false)}>Cancel</Button>
+              <Button type="submit" disabled={cpLoading}>
+                {cpLoading ? "Saving…" : "Change Password"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

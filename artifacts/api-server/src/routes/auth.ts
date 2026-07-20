@@ -84,4 +84,42 @@ router.post("/auth/logout", requireAuth, async (req, res): Promise<void> => {
   res.json({ success: true, message: "Logged out" });
 });
 
+// POST /auth/change-password — authenticated user changes their own password
+router.post("/auth/change-password", requireAuth, async (req, res): Promise<void> => {
+  const { currentPassword, newPassword } = req.body as {
+    currentPassword?: string;
+    newPassword?: string;
+  };
+
+  if (!currentPassword || !newPassword) {
+    res.status(400).json({ error: "currentPassword and newPassword are required" });
+    return;
+  }
+  if (newPassword.length < 6) {
+    res.status(400).json({ error: "New password must be at least 6 characters" });
+    return;
+  }
+
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.id, req.user!.id))
+    .limit(1);
+
+  if (!user) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+
+  if (!bcrypt.compareSync(currentPassword, user.passwordHash)) {
+    res.status(401).json({ error: "Current password is incorrect" });
+    return;
+  }
+
+  const newHash = bcrypt.hashSync(newPassword, 10);
+  await db.update(usersTable).set({ passwordHash: newHash }).where(eq(usersTable.id, user.id));
+  await logAudit("CHANGE_PASSWORD", user.name, "User changed their own password", "user", user.id);
+  res.json({ success: true });
+});
+
 export default router;
