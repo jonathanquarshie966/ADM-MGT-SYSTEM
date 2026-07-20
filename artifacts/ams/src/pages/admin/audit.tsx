@@ -28,7 +28,7 @@ export default function AuditLogPage() {
           </div>
         </div>
 
-        <Table>
+        <div className="overflow-x-auto"><Table>
           <TableHeader>
             <TableRow>
               <TableHead className="w-[180px]">Timestamp</TableHead>
@@ -61,7 +61,7 @@ export default function AuditLogPage() {
               ))
             )}
           </TableBody>
-        </Table>
+        </Table></div>
 
         {data && data.total > 0 && (
           <div className="p-4 border-t flex items-center justify-between bg-muted/10">

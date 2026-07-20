@@ -301,7 +301,7 @@ export default function PanelAssignmentPage() {
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
             </div>
           )}
-          <Table>
+          <div className="overflow-x-auto"><Table>
             <TableHeader>
               <TableRow className="bg-muted/50">
                 <TableHead className="w-10">
@@ -397,7 +397,7 @@ export default function PanelAssignmentPage() {
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </Table></div>
         </div>
         {applicants.length > 0 && (
           <div className="px-4 py-3 border-t text-xs text-muted-foreground">

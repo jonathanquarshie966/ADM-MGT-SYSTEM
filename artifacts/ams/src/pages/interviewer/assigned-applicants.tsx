@@ -22,7 +22,7 @@ export default function AssignedApplicantsPage() {
       </div>
 
       <div className="bg-card border rounded-lg shadow-sm overflow-hidden">
-        <Table>
+        <div className="overflow-x-auto"><Table>
           <TableHeader>
             <TableRow className="bg-muted/50">
               <TableHead>Time / Group</TableHead>
@@ -69,7 +69,7 @@ export default function AssignedApplicantsPage() {
               ))
             )}
           </TableBody>
-        </Table>
+        </Table></div>
       </div>
     </div>
   )

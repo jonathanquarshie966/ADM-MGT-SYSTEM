@@ -20,9 +20,12 @@ import {
   KeyRound,
   Eye,
   EyeOff,
+  Menu,
+  X,
 } from "lucide-react"
 import { useLogout } from "@workspace/api-client-react/api"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { Sheet, SheetContent } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -66,6 +69,7 @@ export default function AppLayout({
   const logoutMutation = useLogout()
   const { toast } = useToast()
 
+  const [showMobileNav, setShowMobileNav] = React.useState(false)
   const [showCP, setShowCP] = React.useState(false)
   const [cpForm, setCpForm] = React.useState(emptyCP)
   const [cpLoading, setCpLoading] = React.useState(false)
@@ -272,15 +276,96 @@ export default function AppLayout({
       <div className="flex flex-1 flex-col overflow-hidden">
 
         {/* Mobile header */}
-        <header className="flex h-14 items-center justify-between border-b bg-card px-4 md:hidden shadow-sm">
+        <header className="flex h-14 items-center justify-between border-b bg-card px-4 md:hidden shadow-sm shrink-0">
           <div className="flex items-center gap-2">
             <img src="/logo.png" alt="CNM" className="h-8 w-8 rounded-full object-cover" />
             <span className="font-bold text-foreground text-sm">AMS Portal</span>
           </div>
-          <button onClick={handleLogout} className="text-sm font-medium text-muted-foreground">
-            Logout
+          <button
+            onClick={() => setShowMobileNav(true)}
+            className="flex items-center justify-center h-9 w-9 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+            aria-label="Open navigation"
+          >
+            <Menu className="h-5 w-5" />
           </button>
         </header>
+
+        {/* Mobile nav drawer */}
+        <Sheet open={showMobileNav} onOpenChange={setShowMobileNav}>
+          <SheetContent side="left" className="w-72 p-0 flex flex-col" style={{ background: "hsl(142 65% 16%)" }}>
+            {/* Header */}
+            <div className="flex items-center gap-3 px-4 py-3 border-b border-white/10">
+              <img src="/logo.png" alt="CNM Tanoso" className="h-10 w-10 rounded-full object-cover shrink-0" />
+              <div className="overflow-hidden leading-tight flex-1">
+                <p className="text-xs font-bold text-white truncate">CNM Tanoso</p>
+                <p className="text-[10px] truncate" style={{ color: "hsl(43 90% 65%)" }}>Admissions Portal</p>
+              </div>
+              <button onClick={() => setShowMobileNav(false)} className="text-white/60 hover:text-white p-1">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="h-0.5 shrink-0" style={{ background: "hsl(43 90% 42%)" }} />
+
+            {/* Nav links */}
+            <div className="flex-1 overflow-y-auto py-4">
+              <div className="px-4 mb-3">
+                <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: "hsl(43 90% 55%)" }}>
+                  {sectionLabel}
+                </p>
+              </div>
+              <nav className="space-y-0.5 px-2">
+                {links.map((link) => {
+                  const isActive = location.startsWith(link.href)
+                  return (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      onClick={() => setShowMobileNav(false)}
+                      className={cn(
+                        "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
+                        isActive
+                          ? "font-semibold shadow-sm"
+                          : "text-white/75 hover:bg-white/10 hover:text-white",
+                      )}
+                      style={isActive ? { background: "hsl(43 90% 42%)", color: "hsl(142 65% 10%)" } : {}}
+                    >
+                      <link.icon className="h-4 w-4 shrink-0" />
+                      {link.label}
+                    </Link>
+                  )
+                })}
+              </nav>
+            </div>
+
+            {/* User footer */}
+            <div className="border-t border-white/10 p-4" style={{ background: "hsl(142 65% 14%)" }}>
+              <div className="flex items-center gap-3 mb-3">
+                <div className="h-8 w-8 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
+                  style={{ background: "hsl(43 90% 42%)", color: "hsl(142 65% 10%)" }}>
+                  {user.name.charAt(0).toUpperCase()}
+                </div>
+                <div className="overflow-hidden">
+                  <p className="truncate text-sm font-medium text-white">{user.name}</p>
+                  <p className="truncate text-[11px]" style={{ color: "hsl(43 90% 65%)" }}>{user.role.replace(/_/g, " ")}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => { setShowMobileNav(false); setTimeout(() => { setCpForm(emptyCP); setShowCurrent(false); setShowNew(false); setShowCP(true) }, 100) }}
+                className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white/75 hover:bg-white/10 hover:text-white transition-colors mb-1"
+              >
+                <KeyRound className="h-4 w-4" />
+                Change My Password
+              </button>
+              <button
+                onClick={() => { setShowMobileNav(false); handleLogout() }}
+                className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white/75 hover:bg-white/10 hover:text-white transition-colors"
+              >
+                <LogOut className="h-4 w-4" />
+                Logout
+              </button>
+            </div>
+          </SheetContent>
+        </Sheet>
 
         {/* Desktop top-bar */}
         <header className="hidden h-14 items-center justify-between border-b bg-card px-8 md:flex shrink-0">

@@ -70,7 +70,7 @@ export default function MeritListPage() {
             </div>
           )}
 
-          <Table>
+          <div className="overflow-x-auto"><Table>
             <TableHeader>
               <TableRow className="bg-muted/50">
                 <TableHead className="w-16 text-center">Rank</TableHead>
@@ -109,7 +109,7 @@ export default function MeritListPage() {
                 ))
               )}
             </TableBody>
-          </Table>
+          </Table></div>
         </div>
       </div>
     </div>

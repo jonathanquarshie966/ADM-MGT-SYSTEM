@@ -101,7 +101,7 @@ export default function AptitudeScoresPage() {
           </div>
         </div>
 
-        <Table>
+        <div className="overflow-x-auto"><Table>
           <TableHeader>
             <TableRow>
               <TableHead className="w-[150px]">MOH PIN</TableHead>
@@ -126,7 +126,7 @@ export default function AptitudeScoresPage() {
               </TableRow>
             )}
           </TableBody>
-        </Table>
+        </Table></div>
       </div>
     </div>
   )

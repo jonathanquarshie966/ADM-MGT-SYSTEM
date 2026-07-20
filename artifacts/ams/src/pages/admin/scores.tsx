@@ -114,7 +114,7 @@ export default function InterviewScoresPage() {
       )}
 
       <div className="rounded-md border shadow-sm overflow-hidden">
-        <Table>
+        <div className="overflow-x-auto"><Table>
           <TableHeader className="bg-muted/40">
             <TableRow>
               <TableHead>PIN</TableHead>
@@ -147,7 +147,7 @@ export default function InterviewScoresPage() {
               </TableRow>
             )}
           </TableBody>
-        </Table>
+        </Table></div>
       </div>
 
       {/* Pagination */}

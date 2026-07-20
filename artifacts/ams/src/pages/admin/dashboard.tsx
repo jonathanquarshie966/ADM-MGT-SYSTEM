@@ -50,7 +50,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7">
         {statCards.map((card, i) => (
           <Card key={i} className="border-border/50 shadow-sm">
             <CardContent className="p-4 flex flex-col items-center justify-center text-center space-y-2">

@@ -263,6 +263,7 @@ export default function ApplicantsPage() {
           </div>
         )}
 
+        <div className="overflow-x-auto">
         <div className="relative">
           {isLoading && (
             <div className="absolute inset-0 z-10 bg-background/50 flex items-center justify-center min-h-[200px]">
@@ -322,7 +323,7 @@ export default function ApplicantsPage() {
                       </Link>
                       <Button
                         variant="ghost" size="icon"
-                        className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
                         onClick={() => handleSingleDelete(a.id, `${a.surname}, ${a.firstName}`)}
                       >
                         <Trash2 className="h-4 w-4" />
@@ -333,6 +334,7 @@ export default function ApplicantsPage() {
               ))}
             </TableBody>
           </Table>
+        </div>
         </div>
 
         {data && data.total > 0 && (
