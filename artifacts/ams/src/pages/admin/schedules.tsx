@@ -5,7 +5,9 @@ import {
   useDeleteSchedule,
   useAssignApplicantsToSchedule,
   useListApplicantsForPanelAssignment,
+  useBulkAssignPanel,
   getListSchedulesQueryKey,
+  getListApplicantsForPanelAssignmentQueryKey,
 } from "@workspace/api-client-react/api"
 import type { Schedule, PanelAssignmentApplicant } from "@workspace/api-client-react/api"
 import { useQueryClient } from "@tanstack/react-query"
@@ -247,53 +249,88 @@ function DistributeDialog({
   const queryClient = useQueryClient()
   const { toast } = useToast()
   const [capacityPerPanel, setCapacityPerPanel] = React.useState(20)
-  const [progress, setProgress] = React.useState<{ done: number; total: number } | null>(null)
+  const [progress, setProgress] = React.useState<{ done: number; total: number; label: string } | null>(null)
 
+  // Fetch all three groups
   const { data: panelAAll = [], isLoading: loadingA } = useListApplicantsForPanelAssignment({ assignedPanel: "Panel A" })
   const { data: panelBAll = [], isLoading: loadingB } = useListApplicantsForPanelAssignment({ assignedPanel: "Panel B" })
+  const { data: unassignedAll = [], isLoading: loadingU } = useListApplicantsForPanelAssignment({ assignedPanel: "unassigned" })
 
+  // Already panel-assigned but not yet given a date
   const unscheduledA = panelAAll.filter(a => !a.interviewDate || a.interviewDate.trim() === "")
   const unscheduledB = panelBAll.filter(a => !a.interviewDate || a.interviewDate.trim() === "")
+
+  // Unassigned applicants — auto-split evenly: first half → A, second half → B
+  const unassignedNoDate = unassignedAll.filter(a => !a.interviewDate || a.interviewDate.trim() === "")
+  const splitMid = Math.ceil(unassignedNoDate.length / 2)
+  const autoSplitA = unassignedNoDate.slice(0, splitMid)
+  const autoSplitB = unassignedNoDate.slice(splitMid)
+
+  // Combined pools
+  const poolA = [...unscheduledA, ...autoSplitA]
+  const poolB = [...unscheduledB, ...autoSplitB]
 
   const panelASchedules = grouped.flatMap(([, { panelA }]) => panelA ? [panelA] : [])
   const panelBSchedules = grouped.flatMap(([, { panelB }]) => panelB ? [panelB] : [])
 
   const cap = Math.max(1, capacityPerPanel)
-  const willAssignA = Math.min(unscheduledA.length, panelASchedules.length * cap)
-  const willAssignB = Math.min(unscheduledB.length, panelBSchedules.length * cap)
-  const leftoverA   = unscheduledA.length - willAssignA
-  const leftoverB   = unscheduledB.length - willAssignB
+  const willAssignA = Math.min(poolA.length, panelASchedules.length * cap)
+  const willAssignB = Math.min(poolB.length, panelBSchedules.length * cap)
+  const leftoverA   = poolA.length - willAssignA
+  const leftoverB   = poolB.length - willAssignB
   const totalAssign = willAssignA + willAssignB
 
   const assignApplicants = useAssignApplicantsToSchedule({ mutation: {} })
+  const bulkAssignPanel  = useBulkAssignPanel({ mutation: {} })
 
   const handleDistribute = async () => {
-    const slots: Array<{ scheduleId: number; ids: number[] }> = []
+    // Step 1: panel-assign the auto-split applicants
+    const panelSteps = [
+      autoSplitA.length > 0 ? { panel: "Panel A", ids: autoSplitA.map(a => a.id) } : null,
+      autoSplitB.length > 0 ? { panel: "Panel B", ids: autoSplitB.map(a => a.id) } : null,
+    ].filter(Boolean) as Array<{ panel: string; ids: number[] }>
 
-    // Build chunks for Panel A
+    // Build schedule slots
+    const slots: Array<{ scheduleId: number; ids: number[] }> = []
     for (let i = 0; i < panelASchedules.length; i++) {
-      const chunk = unscheduledA.slice(i * cap, (i + 1) * cap).map(a => a.id)
+      const chunk = poolA.slice(i * cap, (i + 1) * cap).map(a => a.id)
       if (chunk.length === 0) break
       slots.push({ scheduleId: panelASchedules[i].id, ids: chunk })
     }
-    // Build chunks for Panel B
     for (let i = 0; i < panelBSchedules.length; i++) {
-      const chunk = unscheduledB.slice(i * cap, (i + 1) * cap).map(a => a.id)
+      const chunk = poolB.slice(i * cap, (i + 1) * cap).map(a => a.id)
       if (chunk.length === 0) break
       slots.push({ scheduleId: panelBSchedules[i].id, ids: chunk })
     }
 
-    setProgress({ done: 0, total: slots.length })
+    const totalSteps = panelSteps.length + slots.length
+    setProgress({ done: 0, total: totalSteps, label: "Assigning panels…" })
+
+    let done = 0
+
+    // Panel-assign first
+    for (const { panel, ids } of panelSteps) {
+      try {
+        await bulkAssignPanel.mutateAsync({ data: { applicantIds: ids, panel } })
+      } catch {}
+      done++
+      setProgress({ done, total: totalSteps, label: "Assigning panels…" })
+    }
+
+    // Then fill schedule slots
+    setProgress(p => p ? { ...p, label: "Filling schedule slots…" } : null)
     let succeeded = 0
     for (const { scheduleId, ids } of slots) {
       try {
         await assignApplicants.mutateAsync({ id: scheduleId, data: { applicantIds: ids, autoAssign: false } })
         succeeded++
       } catch {}
-      setProgress(p => p ? { done: p.done + 1, total: p.total } : null)
+      done++
+      setProgress({ done, total: totalSteps, label: "Filling schedule slots…" })
     }
 
     queryClient.invalidateQueries({ queryKey: getListSchedulesQueryKey() })
+    queryClient.invalidateQueries({ queryKey: getListApplicantsForPanelAssignmentQueryKey() })
     toast({
       title: "Distribution complete",
       description: `${totalAssign} applicants assigned across ${succeeded} schedule slots.`,
@@ -301,7 +338,7 @@ function DistributeDialog({
     onClose()
   }
 
-  const isLoading = loadingA || loadingB
+  const isLoading = loadingA || loadingB || loadingU
   const isRunning = progress !== null
 
   const StatRow = ({ label, a, b, highlight }: { label: string; a: number | string; b: number | string; highlight?: boolean }) => (
@@ -320,6 +357,7 @@ function DistributeDialog({
         </DialogTitle>
         <p className="text-sm text-muted-foreground mt-1">
           Automatically fill every day's Panel A and Panel B slots in date order.
+          Unassigned applicants are split evenly between panels.
         </p>
       </DialogHeader>
 
@@ -349,10 +387,13 @@ function DistributeDialog({
               <span className="text-center text-violet-700">Panel B</span>
             </div>
             <div className="px-3 divide-y">
-              <StatRow label="Unscheduled applicants" a={unscheduledA.length} b={unscheduledB.length} />
+              {unassignedNoDate.length > 0 && (
+                <StatRow label="Auto-split (unassigned)" a={autoSplitA.length} b={autoSplitB.length} />
+              )}
+              <StatRow label="Already panel-assigned" a={unscheduledA.length} b={unscheduledB.length} />
+              <StatRow label="Total pool" a={poolA.length} b={poolB.length} />
               <StatRow label="Available day slots" a={panelASchedules.length} b={panelBSchedules.length} />
               <StatRow label="Capacity per day" a={cap} b={cap} />
-              <StatRow label="Total slot capacity" a={panelASchedules.length * cap} b={panelBSchedules.length * cap} />
               <StatRow label="Will be assigned" a={willAssignA} b={willAssignB} highlight />
               {(leftoverA > 0 || leftoverB > 0) && (
                 <StatRow
@@ -374,8 +415,8 @@ function DistributeDialog({
         {isRunning && progress && (
           <div className="space-y-2">
             <div className="flex justify-between text-xs text-muted-foreground">
-              <span>Assigning…</span>
-              <span>{progress.done} / {progress.total} slots</span>
+              <span>{progress.label}</span>
+              <span>{progress.done} / {progress.total} steps</span>
             </div>
             <div className="h-2 bg-muted rounded-full overflow-hidden">
               <div
@@ -388,7 +429,7 @@ function DistributeDialog({
 
         {totalAssign === 0 && !isLoading && (
           <p className="text-sm text-center text-muted-foreground py-2">
-            {unscheduledA.length === 0 && unscheduledB.length === 0
+            {poolA.length === 0 && poolB.length === 0
               ? "All applicants are already scheduled."
               : "No schedule slots available. Create a 14-day block first."}
           </p>
