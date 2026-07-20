@@ -129,6 +129,23 @@ router.delete("/schedules/:id", requireAuth, requireAdmin, async (req, res): Pro
   res.json({ success: true, message: "Schedule deleted" });
 });
 
+// DELETE /schedules/assignments — clear all interview schedule assignments from applicants
+router.delete("/schedules/assignments", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  await db
+    .update(applicantsTable)
+    .set({ scheduleId: null, interviewDate: null, assignedPanel: null });
+
+  await logAudit(
+    "CLEAR_ASSIGNMENTS",
+    actorName(req.user),
+    "Cleared all interview schedule assignments from applicants",
+    "schedule",
+    null,
+  );
+
+  res.json({ success: true, message: "All interview assignments cleared" });
+});
+
 router.post("/schedules/:id/assign", requireAuth, requireAdmin, async (req, res): Promise<void> => {
   const id = parseInt(req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }

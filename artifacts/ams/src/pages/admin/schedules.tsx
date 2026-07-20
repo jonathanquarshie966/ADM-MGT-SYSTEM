@@ -20,7 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import {
   Plus, Calendar, Clock, MapPin, Users, Trash2, UserPlus,
   Loader2, CheckSquare, Square, Search, BookOpen, FlaskConical,
-  CalendarRange,
+  CalendarRange, RotateCcw,
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
@@ -554,6 +554,23 @@ export default function SchedulesPage() {
 
   const [assignSchedule, setAssignSchedule] = React.useState<Schedule | null>(null)
   const [showDistribute, setShowDistribute] = React.useState(false)
+  const [clearingAssignments, setClearingAssignments] = React.useState(false)
+
+  const handleClearAssignments = async () => {
+    if (!confirm("This will remove all interview dates and panel assignments from every applicant. They will appear as unscheduled again. Are you sure?")) return
+    setClearingAssignments(true)
+    try {
+      const res = await fetch("/api/schedules/assignments", { method: "DELETE", credentials: "include" })
+      if (!res.ok) throw new Error("Failed")
+      queryClient.invalidateQueries({ queryKey: getListSchedulesQueryKey() })
+      queryClient.invalidateQueries({ queryKey: getListApplicantsForPanelAssignmentQueryKey() })
+      toast({ title: "Assignments cleared", description: "All applicants are now unscheduled. You can redistribute fresh." })
+    } catch {
+      toast({ variant: "destructive", title: "Error", description: "Failed to clear assignments." })
+    } finally {
+      setClearingAssignments(false)
+    }
+  }
 
   // Multi-select
   const [selected, setSelected] = React.useState<Set<number>>(new Set())
@@ -699,9 +716,22 @@ export default function SchedulesPage() {
             </Button>
           )}
           {grouped.length > 0 && (
-            <Button variant="secondary" className="flex items-center gap-2" onClick={() => setShowDistribute(true)}>
-              <Users className="h-4 w-4" /> Distribute All Applicants
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                className="flex items-center gap-2 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30"
+                onClick={handleClearAssignments}
+                disabled={clearingAssignments}
+              >
+                {clearingAssignments
+                  ? <Loader2 className="h-4 w-4 animate-spin" />
+                  : <RotateCcw className="h-4 w-4" />}
+                Clear Assignments
+              </Button>
+              <Button variant="secondary" className="flex items-center gap-2" onClick={() => setShowDistribute(true)}>
+                <Users className="h-4 w-4" /> Distribute All Applicants
+              </Button>
+            </>
           )}
           <Button variant="outline" className="flex items-center gap-2" onClick={() => setShowBulk(true)}>
             <CalendarRange className="h-4 w-4" /> Create 14-Day Block
