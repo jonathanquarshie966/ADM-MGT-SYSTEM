@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   Search, Loader2, Users, CheckSquare, Square, ChevronDown,
-  UserCheck, UserX, Download,
+  UserCheck, UserX, Download, ChevronLeft, ChevronRight,
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import {
@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 
 const PANELS = ["Panel A", "Panel B"]
+const PAGE_SIZE = 20
 
 const PANEL_COLORS: Record<string, string> = {
   "Panel A": "bg-blue-100 text-blue-800 border-blue-200",
@@ -51,6 +52,10 @@ export default function PanelAssignmentPage() {
   const [interviewDate, setInterviewDate] = React.useState("all")
   const [panelFilter, setPanelFilter]   = React.useState("all")
   const [selected, setSelected]         = React.useState<Set<number>>(new Set())
+  const [page, setPage]                 = React.useState(1)
+
+  // Reset to page 1 whenever filters change
+  React.useEffect(() => { setPage(1) }, [search, programme, interviewDate, panelFilter])
 
   const { data: applicants = [], isLoading } = useListApplicantsForPanelAssignment({
     search:        search    || undefined,
@@ -74,7 +79,10 @@ export default function PanelAssignmentPage() {
   const programmes  = [...new Set(applicants.map(a => a.programme))].sort()
   const dates       = [...new Set(applicants.map(a => a.interviewDate).filter(Boolean) as string[])].sort()
 
-  const allOnPage   = applicants.map(a => a.id)
+  const totalPages  = Math.max(1, Math.ceil(applicants.length / PAGE_SIZE))
+  const pageSlice   = applicants.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+
+  const allOnPage   = pageSlice.map(a => a.id)
   const allSelected = allOnPage.length > 0 && allOnPage.every(id => selected.has(id))
   const someSelected = allOnPage.some(id => selected.has(id))
 
@@ -331,7 +339,7 @@ export default function PanelAssignmentPage() {
                   </TableCell>
                 </TableRow>
               )}
-              {applicants.map((a: PanelAssignmentApplicant) => (
+              {pageSlice.map((a: PanelAssignmentApplicant) => (
                 <TableRow
                   key={a.id}
                   className={selected.has(a.id) ? "bg-primary/5" : "hover:bg-muted/30"}
@@ -400,8 +408,33 @@ export default function PanelAssignmentPage() {
           </Table></div>
         </div>
         {applicants.length > 0 && (
-          <div className="px-4 py-3 border-t text-xs text-muted-foreground">
-            Showing {applicants.length} applicant{applicants.length !== 1 ? "s" : ""} · {applicants.filter((a: PanelAssignmentApplicant) => !a.assignedPanel).length} unassigned
+          <div className="px-4 py-3 border-t flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">
+              Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, applicants.length)} of {applicants.length} applicant{applicants.length !== 1 ? "s" : ""} · {applicants.filter((a: PanelAssignmentApplicant) => !a.assignedPanel).length} unassigned
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 px-3"
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                disabled={page === 1}
+              >
+                <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+              </Button>
+              <span className="text-muted-foreground px-1">
+                Page {page} of {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 px-3"
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                disabled={page === totalPages}
+              >
+                Next <ChevronRight className="h-4 w-4 ml-1" />
+              </Button>
+            </div>
           </div>
         )}
       </div>
