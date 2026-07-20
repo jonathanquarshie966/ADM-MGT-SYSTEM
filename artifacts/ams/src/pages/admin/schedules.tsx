@@ -236,6 +236,180 @@ function AssignDialog({ schedule, onClose }: { schedule: Schedule; onClose: () =
   )
 }
 
+// ── Distribute All Dialog ────────────────────────────────────────────────────
+function DistributeDialog({
+  grouped,
+  onClose,
+}: {
+  grouped: Array<[string, { panelA: Schedule | null; panelB: Schedule | null }]>
+  onClose: () => void
+}) {
+  const queryClient = useQueryClient()
+  const { toast } = useToast()
+  const [capacityPerPanel, setCapacityPerPanel] = React.useState(20)
+  const [progress, setProgress] = React.useState<{ done: number; total: number } | null>(null)
+
+  const { data: panelAAll = [], isLoading: loadingA } = useListApplicantsForPanelAssignment({ assignedPanel: "Panel A" })
+  const { data: panelBAll = [], isLoading: loadingB } = useListApplicantsForPanelAssignment({ assignedPanel: "Panel B" })
+
+  const unscheduledA = panelAAll.filter(a => !a.interviewDate || a.interviewDate.trim() === "")
+  const unscheduledB = panelBAll.filter(a => !a.interviewDate || a.interviewDate.trim() === "")
+
+  const panelASchedules = grouped.flatMap(([, { panelA }]) => panelA ? [panelA] : [])
+  const panelBSchedules = grouped.flatMap(([, { panelB }]) => panelB ? [panelB] : [])
+
+  const cap = Math.max(1, capacityPerPanel)
+  const willAssignA = Math.min(unscheduledA.length, panelASchedules.length * cap)
+  const willAssignB = Math.min(unscheduledB.length, panelBSchedules.length * cap)
+  const leftoverA   = unscheduledA.length - willAssignA
+  const leftoverB   = unscheduledB.length - willAssignB
+  const totalAssign = willAssignA + willAssignB
+
+  const assignApplicants = useAssignApplicantsToSchedule({ mutation: {} })
+
+  const handleDistribute = async () => {
+    const slots: Array<{ scheduleId: number; ids: number[] }> = []
+
+    // Build chunks for Panel A
+    for (let i = 0; i < panelASchedules.length; i++) {
+      const chunk = unscheduledA.slice(i * cap, (i + 1) * cap).map(a => a.id)
+      if (chunk.length === 0) break
+      slots.push({ scheduleId: panelASchedules[i].id, ids: chunk })
+    }
+    // Build chunks for Panel B
+    for (let i = 0; i < panelBSchedules.length; i++) {
+      const chunk = unscheduledB.slice(i * cap, (i + 1) * cap).map(a => a.id)
+      if (chunk.length === 0) break
+      slots.push({ scheduleId: panelBSchedules[i].id, ids: chunk })
+    }
+
+    setProgress({ done: 0, total: slots.length })
+    let succeeded = 0
+    for (const { scheduleId, ids } of slots) {
+      try {
+        await assignApplicants.mutateAsync({ id: scheduleId, data: { applicantIds: ids, autoAssign: false } })
+        succeeded++
+      } catch {}
+      setProgress(p => p ? { done: p.done + 1, total: p.total } : null)
+    }
+
+    queryClient.invalidateQueries({ queryKey: getListSchedulesQueryKey() })
+    toast({
+      title: "Distribution complete",
+      description: `${totalAssign} applicants assigned across ${succeeded} schedule slots.`,
+    })
+    onClose()
+  }
+
+  const isLoading = loadingA || loadingB
+  const isRunning = progress !== null
+
+  const StatRow = ({ label, a, b, highlight }: { label: string; a: number | string; b: number | string; highlight?: boolean }) => (
+    <div className={`grid grid-cols-3 gap-2 py-2 text-sm ${highlight ? "font-semibold" : ""}`}>
+      <span className="text-muted-foreground">{label}</span>
+      <span className="text-center text-blue-700">{a}</span>
+      <span className="text-center text-violet-700">{b}</span>
+    </div>
+  )
+
+  return (
+    <DialogContent className="sm:max-w-lg">
+      <DialogHeader>
+        <DialogTitle className="flex items-center gap-2">
+          <Users className="h-5 w-5" /> Distribute Applicants
+        </DialogTitle>
+        <p className="text-sm text-muted-foreground mt-1">
+          Automatically fill every day's Panel A and Panel B slots in date order.
+        </p>
+      </DialogHeader>
+
+      <div className="space-y-5 py-1">
+        {/* Capacity input */}
+        <div className="flex items-center gap-4">
+          <Label className="shrink-0">Applicants per panel per day</Label>
+          <Input
+            type="number" min={1} max={200}
+            value={capacityPerPanel}
+            onChange={e => setCapacityPerPanel(Math.max(1, parseInt(e.target.value) || 1))}
+            className="w-24"
+            disabled={isRunning}
+          />
+          <span className="text-sm text-muted-foreground">= <strong>{cap * 2}</strong> per day total</span>
+        </div>
+
+        {/* Summary table */}
+        {isLoading ? (
+          <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+        ) : (
+          <div className="border rounded-lg overflow-hidden">
+            {/* Header */}
+            <div className="grid grid-cols-3 gap-2 px-3 py-2 bg-muted/40 text-xs font-semibold uppercase tracking-wide">
+              <span></span>
+              <span className="text-center text-blue-700">Panel A</span>
+              <span className="text-center text-violet-700">Panel B</span>
+            </div>
+            <div className="px-3 divide-y">
+              <StatRow label="Unscheduled applicants" a={unscheduledA.length} b={unscheduledB.length} />
+              <StatRow label="Available day slots" a={panelASchedules.length} b={panelBSchedules.length} />
+              <StatRow label="Capacity per day" a={cap} b={cap} />
+              <StatRow label="Total slot capacity" a={panelASchedules.length * cap} b={panelBSchedules.length * cap} />
+              <StatRow label="Will be assigned" a={willAssignA} b={willAssignB} highlight />
+              {(leftoverA > 0 || leftoverB > 0) && (
+                <StatRow
+                  label="Remaining after"
+                  a={leftoverA > 0 ? `${leftoverA} leftover` : "✓ all fit"}
+                  b={leftoverB > 0 ? `${leftoverB} leftover` : "✓ all fit"}
+                />
+              )}
+            </div>
+            {/* Total bar */}
+            <div className="bg-primary/5 border-t px-3 py-2.5 flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">Total applicants to assign</span>
+              <span className="text-xl font-black text-primary">{totalAssign}</span>
+            </div>
+          </div>
+        )}
+
+        {/* Progress bar */}
+        {isRunning && progress && (
+          <div className="space-y-2">
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>Assigning…</span>
+              <span>{progress.done} / {progress.total} slots</span>
+            </div>
+            <div className="h-2 bg-muted rounded-full overflow-hidden">
+              <div
+                className="h-full bg-primary rounded-full transition-all"
+                style={{ width: `${(progress.done / progress.total) * 100}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {totalAssign === 0 && !isLoading && (
+          <p className="text-sm text-center text-muted-foreground py-2">
+            {unscheduledA.length === 0 && unscheduledB.length === 0
+              ? "All applicants are already scheduled."
+              : "No schedule slots available. Create a 14-day block first."}
+          </p>
+        )}
+      </div>
+
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose} disabled={isRunning}>Cancel</Button>
+        <Button
+          onClick={handleDistribute}
+          disabled={isLoading || isRunning || totalAssign === 0}
+        >
+          {isRunning
+            ? <><Loader2 className="h-4 w-4 animate-spin mr-1" /> Distributing…</>
+            : <>Distribute {totalAssign} Applicants</>}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  )
+}
+
 // ── Panel slot inside a day row ───────────────────────────────────────────────
 function PanelSlot({
   label, schedule, onAssign, onDelete, isDeleting, selected, onToggle,
@@ -338,6 +512,7 @@ export default function SchedulesPage() {
   const [bulkCreating, setBulkCreating] = React.useState(false)
 
   const [assignSchedule, setAssignSchedule] = React.useState<Schedule | null>(null)
+  const [showDistribute, setShowDistribute] = React.useState(false)
 
   // Multi-select
   const [selected, setSelected] = React.useState<Set<number>>(new Set())
@@ -480,6 +655,11 @@ export default function SchedulesPage() {
               {visibleSchedules.every(s => selected.has(s.id))
                 ? <><CheckSquare className="h-3.5 w-3.5 text-primary" /> Deselect All</>
                 : <><Square className="h-3.5 w-3.5" /> Select All</>}
+            </Button>
+          )}
+          {grouped.length > 0 && (
+            <Button variant="secondary" className="flex items-center gap-2" onClick={() => setShowDistribute(true)}>
+              <Users className="h-4 w-4" /> Distribute All Applicants
             </Button>
           )}
           <Button variant="outline" className="flex items-center gap-2" onClick={() => setShowBulk(true)}>
@@ -666,6 +846,13 @@ export default function SchedulesPage() {
             </DialogFooter>
           </form>
         </DialogContent>
+      </Dialog>
+
+      {/* ── Distribute Dialog ── */}
+      <Dialog open={showDistribute} onOpenChange={v => { if (!v) setShowDistribute(false) }}>
+        {showDistribute && (
+          <DistributeDialog grouped={grouped} onClose={() => setShowDistribute(false)} />
+        )}
       </Dialog>
 
       {/* ── Bulk Delete Confirm ── */}
