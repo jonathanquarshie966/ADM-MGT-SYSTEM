@@ -18,10 +18,13 @@ export default function AssessmentFormPage() {
   const { data: existingScore, isLoading: scoreLoading } = useGetInterviewScore(id, { query: { enabled: !!id } })
   const { data: aptitude } = useGetAptitudeScore(id, { query: { enabled: !!id } })
 
-  // Fetch lock status via direct call to avoid stale codegen issues
+  // Fetch lock status — include auth token so requireAuth passes
   const [globalLocked, setGlobalLocked] = React.useState(false)
   React.useEffect(() => {
-    fetch("/api/scores/lock-status")
+    const token = localStorage.getItem("ams_token")
+    fetch("/api/scores/lock-status", {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
       .then(r => r.json())
       .then(data => setGlobalLocked(data.locked ?? false))
       .catch(() => {})
@@ -76,11 +79,17 @@ export default function AssessmentFormPage() {
         description: "Assessment completed successfully.",
       })
       window.history.back()
-    } catch (e) {
+    } catch (e: any) {
+      // Extract the actual API error message — ApiError has .data.error or .message
+      const apiMsg =
+        (e?.data as any)?.error ||
+        (e?.data as any)?.message ||
+        e?.message ||
+        "Failed to save scores."
       toast({
         variant: "destructive",
-        title: "Error",
-        description: "Failed to save scores."
+        title: "Could not save scores",
+        description: apiMsg,
       })
     }
   }
