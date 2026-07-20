@@ -384,7 +384,7 @@ export default function SchedulesPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Interview Schedules</h1>
           <p className="text-muted-foreground mt-1">
-            Each day automatically includes Counselling (1:00 PM) and Aptitude Test (2:00 PM).
+            Each day automatically includes Registration &amp; Counselling (1:00 PM) and Aptitude Test (2:00 PM).
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -452,7 +452,7 @@ export default function SchedulesPage() {
               {/* Auto-included daily timeline */}
               <div className="mb-4 space-y-1 text-xs border rounded-md bg-muted/20 px-3 py-2">
                 <div className="flex items-center justify-between text-muted-foreground">
-                  <span className="flex items-center gap-1.5"><BookOpen className="h-3 w-3 text-amber-500" /> Counselling</span>
+                  <span className="flex items-center gap-1.5"><BookOpen className="h-3 w-3 text-amber-500" /> Registration &amp; Counselling</span>
                   <span className="font-semibold text-foreground">{COUNSELLING_TIME}</span>
                 </div>
                 <div className="flex items-center justify-between text-muted-foreground">
@@ -563,7 +563,7 @@ export default function SchedulesPage() {
             {/* Preview */}
             <div className="rounded-md border bg-muted/20 px-3 py-2 text-xs space-y-1 text-muted-foreground">
               <p className="font-semibold text-foreground mb-1">Auto-included on this day:</p>
-              <div className="flex justify-between"><span>Counselling</span><span>{COUNSELLING_TIME}</span></div>
+              <div className="flex justify-between"><span>Registration &amp; Counselling</span><span>{COUNSELLING_TIME}</span></div>
               <div className="flex justify-between"><span>Aptitude Test</span><span>{TEST_TIME}</span></div>
             </div>
             <DialogFooter>
@@ -582,7 +582,7 @@ export default function SchedulesPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><CalendarRange className="h-5 w-5" /> Create Interview Block</DialogTitle>
             <p className="text-sm text-muted-foreground mt-1">
-              Creates consecutive interview days from a start date. Each day gets counselling (1:00 PM) and aptitude test (2:00 PM) automatically.
+              Creates consecutive interview days from a start date. Each day gets Registration &amp; Counselling (1:00 PM) and aptitude test (2:00 PM) automatically.
             </p>
           </DialogHeader>
           <form onSubmit={handleBulkCreate} className="space-y-4 pt-2">
@@ -623,7 +623,7 @@ export default function SchedulesPage() {
               <div className="rounded-md border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
                 <p className="font-semibold text-foreground mb-1">Preview:</p>
                 <p>Creates <strong>{Math.max(1, Math.min(14, parseInt(bulkForm.days) || 14))} interview days</strong> starting {new Date(bulkForm.startDate + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
-                <p className="mt-0.5">Each day: Counselling 1:00 PM → Aptitude 2:00 PM → Interview {bulkForm.time || "—"}</p>
+                <p className="mt-0.5">Each day: Registration &amp; Counselling 1:00 PM → Aptitude 2:00 PM → Interview {bulkForm.time || "—"}</p>
               </div>
             )}
             <DialogFooter>
