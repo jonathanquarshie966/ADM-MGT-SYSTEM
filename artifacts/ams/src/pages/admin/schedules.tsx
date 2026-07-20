@@ -560,7 +560,11 @@ export default function SchedulesPage() {
     if (!confirm("This will remove all interview dates and panel assignments from every applicant. They will appear as unscheduled again. Are you sure?")) return
     setClearingAssignments(true)
     try {
-      const res = await fetch("/api/schedules/assignments", { method: "DELETE", credentials: "include" })
+      const token = localStorage.getItem("ams_token")
+      const res = await fetch("/api/schedules/assignments", {
+        method: "DELETE",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
       if (!res.ok) throw new Error("Failed")
       queryClient.invalidateQueries({ queryKey: getListSchedulesQueryKey() })
       queryClient.invalidateQueries({ queryKey: getListApplicantsForPanelAssignmentQueryKey() })
