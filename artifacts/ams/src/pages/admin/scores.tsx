@@ -23,9 +23,12 @@ export default function InterviewScoresPage() {
 
   // Fetch lock status
   React.useEffect(() => {
-    fetch("/api/scores/lock-status")
+    const token = localStorage.getItem("ams_token")
+    fetch("/api/scores/lock-status", {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
       .then(r => r.json())
-      .then(data => setLocked(data.locked))
+      .then(data => setLocked(data.locked ?? false))
       .catch(() => setLocked(false))
   }, [])
 
@@ -34,16 +37,26 @@ export default function InterviewScoresPage() {
     const next = !locked
     setLockPending(true)
     try {
+      const token = localStorage.getItem("ams_token")
       const res = await fetch("/api/scores/lock", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ locked: next }),
       })
-      if (!res.ok) throw new Error()
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error || `HTTP ${res.status}`)
+      }
       setLocked(next)
-      toast({ title: next ? "Scores locked" : "Scores unlocked", description: next ? "Interviewers can no longer submit scores." : "Interviewers can now submit scores." })
-    } catch {
-      toast({ variant: "destructive", title: "Failed to update lock status" })
+      toast({
+        title: next ? "Scores locked" : "Scores unlocked",
+        description: next ? "Interviewers can no longer submit scores." : "Interviewers can now submit scores.",
+      })
+    } catch (e: any) {
+      toast({ variant: "destructive", title: "Failed to update lock status", description: e?.message })
     } finally {
       setLockPending(false)
     }
