@@ -16,13 +16,21 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Plus, Calendar, Clock, MapPin, Users, Trash2, UserPlus, Loader2, CheckSquare, Square, Search, FlaskConical } from "lucide-react"
+import {
+  Plus, Calendar, Clock, MapPin, Users, Trash2, UserPlus,
+  Loader2, CheckSquare, Square, Search, BookOpen, FlaskConical,
+  CalendarRange,
+} from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 const PANELS = [
   { value: "Panel A", label: "Panel A (interviewer_a)" },
   { value: "Panel B", label: "Panel B (interviewer_b)" },
 ]
+
+// Fixed daily times — displayed on each card; editable via Assessment Schedule settings
+const COUNSELLING_TIME = "1:00 PM"
+const TEST_TIME        = "2:00 PM"
 
 // ── Assign Applicants Dialog ─────────────────────────────────────────────────
 function AssignDialog({ schedule, onClose }: { schedule: Schedule; onClose: () => void }) {
@@ -32,11 +40,8 @@ function AssignDialog({ schedule, onClose }: { schedule: Schedule; onClose: () =
   const [selected, setSelected] = React.useState<Set<number>>(new Set())
   const [filter, setFilter] = React.useState<"all" | "unscheduled" | "scheduled">("all")
 
-  const isAptitude = schedule.type === "aptitude"
-
-  // For interview schedules, filter by panel. For aptitude, show everyone.
   const { data: applicants = [], isLoading } = useListApplicantsForPanelAssignment(
-    !isAptitude && schedule.panel ? { assignedPanel: schedule.panel } : {},
+    schedule.panel ? { assignedPanel: schedule.panel } : {},
   )
 
   const assignApplicants = useAssignApplicantsToSchedule({
@@ -51,14 +56,10 @@ function AssignDialog({ schedule, onClose }: { schedule: Schedule; onClose: () =
     },
   })
 
-  // "Already scheduled" check differs by type
   const isScheduled = (a: PanelAssignmentApplicant) =>
-    isAptitude
-      ? !!a.aptitudeDate && a.aptitudeDate.trim() !== ""
-      : !!a.interviewDate && a.interviewDate.trim() !== ""
+    !!a.interviewDate && a.interviewDate.trim() !== ""
 
-  const getScheduledDate = (a: PanelAssignmentApplicant) =>
-    isAptitude ? a.aptitudeDate : a.interviewDate
+  const getScheduledDate = (a: PanelAssignmentApplicant) => a.interviewDate
 
   const filtered = applicants.filter(a => {
     const term = search.toLowerCase()
@@ -112,15 +113,12 @@ function AssignDialog({ schedule, onClose }: { schedule: Schedule; onClose: () =
           <UserPlus className="h-5 w-5" /> Assign Applicants — {schedule.name}
         </DialogTitle>
         <p className="text-sm text-muted-foreground mt-1">
-          {isAptitude
-            ? "Showing all applicants. Assign them to this aptitude test session."
-            : schedule.panel
-              ? <>Showing applicants assigned to <strong>{schedule.panel}</strong>.</>
-              : "No panel set — showing all applicants."}
+          {schedule.panel
+            ? <>Showing applicants assigned to <strong>{schedule.panel}</strong>.</>
+            : "No panel set — showing all applicants."}
         </p>
       </DialogHeader>
 
-      {/* Summary strip */}
       <div className="shrink-0 grid grid-cols-3 gap-3 py-2">
         {[
           { label: "Total", value: applicants.length, color: "text-foreground" },
@@ -134,7 +132,6 @@ function AssignDialog({ schedule, onClose }: { schedule: Schedule; onClose: () =
         ))}
       </div>
 
-      {/* Filters */}
       <div className="shrink-0 flex gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -155,7 +152,6 @@ function AssignDialog({ schedule, onClose }: { schedule: Schedule; onClose: () =
         </Select>
       </div>
 
-      {/* Applicant table */}
       <div className="flex-1 overflow-y-auto border rounded-lg min-h-0">
         {isLoading ? (
           <div className="flex items-center justify-center h-32">
@@ -175,7 +171,7 @@ function AssignDialog({ schedule, onClose }: { schedule: Schedule; onClose: () =
                 <TableHead>Applicant</TableHead>
                 <TableHead>Programme</TableHead>
                 <TableHead>Gender</TableHead>
-                <TableHead>{isAptitude ? "Aptitude Status" : "Interview Status"}</TableHead>
+                <TableHead>Interview Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -255,30 +251,31 @@ export default function SchedulesPage() {
   const { toast } = useToast()
   const { data: schedules } = useListSchedules()
 
-  const [activeTab, setActiveTab] = React.useState<"interview" | "aptitude">("interview")
+  // Single-day create form
   const [showCreate, setShowCreate] = React.useState(false)
   const [form, setForm] = React.useState({
-    type: "interview" as "interview" | "aptitude",
     name: "", interviewDate: "", venue: "", time: "", panel: "", room: "", batch: "",
   })
+
+  // 14-day bulk create form
+  const [showBulk, setShowBulk] = React.useState(false)
+  const [bulkForm, setBulkForm] = React.useState({
+    startDate: "", days: "14", venue: "", time: "", panel: "", room: "",
+  })
+  const [bulkCreating, setBulkCreating] = React.useState(false)
+
   const [assignSchedule, setAssignSchedule] = React.useState<Schedule | null>(null)
 
   // Selection state
   const [selected, setSelected] = React.useState<Set<number>>(new Set())
   const [showBulkConfirm, setShowBulkConfirm] = React.useState(false)
 
-  // Open create dialog pre-set to the active tab's type
-  const openCreate = () => {
-    setForm({ type: activeTab, name: "", interviewDate: "", venue: "", time: "", panel: "", room: "", batch: "" })
-    setShowCreate(true)
-  }
-
   const createSchedule = useCreateSchedule({
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListSchedulesQueryKey() })
         setShowCreate(false)
-        setForm({ type: activeTab, name: "", interviewDate: "", venue: "", time: "", panel: "", room: "", batch: "" })
+        setForm({ name: "", interviewDate: "", venue: "", time: "", panel: "", room: "", batch: "" })
         toast({ title: "Schedule created successfully" })
       },
       onError: (e: any) => toast({ variant: "destructive", title: "Error", description: e?.data?.error || "Failed to create schedule" }),
@@ -299,14 +296,49 @@ export default function SchedulesPage() {
     if (!form.name || !form.interviewDate || !form.venue || !form.time) {
       toast({ variant: "destructive", title: "Fill in all required fields" }); return
     }
-    createSchedule.mutate({ data: form })
+    createSchedule.mutate({ data: { ...form, type: "interview" } })
   }
 
-  // Filter schedules by active tab
-  const tabSchedules = schedules?.filter(s => (s.type ?? "interview") === activeTab) ?? []
+  // Bulk create: generate consecutive dates starting from startDate
+  const handleBulkCreate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const days = Math.max(1, Math.min(14, parseInt(bulkForm.days) || 14))
+    if (!bulkForm.startDate || !bulkForm.venue || !bulkForm.time) {
+      toast({ variant: "destructive", title: "Fill in all required fields" }); return
+    }
+    setBulkCreating(true)
+    const [y, m, d] = bulkForm.startDate.split("-").map(Number)
+    let created = 0
+    for (let i = 0; i < days; i++) {
+      const dt = new Date(y, m - 1, d + i)
+      const dateStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`
+      const displayDate = dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+      try {
+        await createSchedule.mutateAsync({
+          data: {
+            type: "interview",
+            name: `Interview Day ${i + 1} — ${displayDate}`,
+            interviewDate: dateStr,
+            venue: bulkForm.venue,
+            time: bulkForm.time,
+            panel: bulkForm.panel || undefined,
+            room: bulkForm.room || undefined,
+          },
+        })
+        created++
+      } catch {}
+    }
+    setBulkCreating(false)
+    setShowBulk(false)
+    setBulkForm({ startDate: "", days: "14", venue: "", time: "", panel: "", room: "" })
+    toast({ title: `${created} interview day${created !== 1 ? "s" : ""} created` })
+  }
 
-  // Selection helpers (scoped to visible tab)
-  const allIds = tabSchedules.map(s => s.id)
+  // Only show interview-type schedules (simplified — no aptitude tab)
+  const visibleSchedules = (schedules ?? []).filter(s => (s.type ?? "interview") === "interview")
+
+  // Selection helpers
+  const allIds = visibleSchedules.map(s => s.id)
   const allSelected = allIds.length > 0 && allIds.every(id => selected.has(id))
 
   const toggleAll = () => {
@@ -346,51 +378,30 @@ export default function SchedulesPage() {
     }
   }
 
-  const interviewCount = schedules?.filter(s => (s.type ?? "interview") === "interview").length ?? 0
-  const aptitudeCount  = schedules?.filter(s => s.type === "aptitude").length ?? 0
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Interview Schedules</h1>
-          <p className="text-muted-foreground mt-1">Manage interview and aptitude test batches.</p>
+          <p className="text-muted-foreground mt-1">
+            Each day automatically includes Counselling (1:00 PM) and Aptitude Test (2:00 PM).
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          {tabSchedules.length > 0 && (
+        <div className="flex items-center gap-2 flex-wrap">
+          {visibleSchedules.length > 0 && (
             <Button variant="outline" size="sm" className="flex items-center gap-1.5 text-xs h-8" onClick={toggleAll}>
               {allSelected
                 ? <><CheckSquare className="h-3.5 w-3.5 text-primary" /> Deselect All</>
                 : <><Square className="h-3.5 w-3.5" /> Select All</>}
             </Button>
           )}
-          <Button className="flex items-center gap-2" onClick={openCreate}>
-            <Plus className="h-4 w-4" /> Create Schedule
+          <Button variant="outline" className="flex items-center gap-2" onClick={() => setShowBulk(true)}>
+            <CalendarRange className="h-4 w-4" /> Create 14-Day Block
+          </Button>
+          <Button className="flex items-center gap-2" onClick={() => setShowCreate(true)}>
+            <Plus className="h-4 w-4" /> Add Single Day
           </Button>
         </div>
-      </div>
-
-      {/* ── Tabs ── */}
-      <div className="flex gap-1 bg-muted/40 p-1 rounded-lg w-fit border">
-        {([
-          { key: "interview", label: "Interview", icon: <Users className="h-4 w-4" />, count: interviewCount },
-          { key: "aptitude",  label: "Aptitude Test", icon: <FlaskConical className="h-4 w-4" />, count: aptitudeCount },
-        ] as const).map(tab => (
-          <button
-            key={tab.key}
-            onClick={() => { setActiveTab(tab.key); setSelected(new Set()) }}
-            className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all ${
-              activeTab === tab.key
-                ? "bg-background text-foreground shadow-sm border"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {tab.icon} {tab.label}
-            <span className={`ml-1 text-xs px-1.5 py-0.5 rounded-full font-bold ${
-              activeTab === tab.key ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
-            }`}>{tab.count}</span>
-          </button>
-        ))}
       </div>
 
       {/* Bulk action bar */}
@@ -408,12 +419,12 @@ export default function SchedulesPage() {
 
       {/* Schedule cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {tabSchedules.map((schedule) => (
+        {visibleSchedules.map((schedule) => (
           <Card
             key={schedule.id}
             className={`border-border/50 shadow-sm hover:shadow-md transition-shadow relative ${selected.has(schedule.id) ? "ring-2 ring-primary border-primary/50" : ""}`}
           >
-            {/* Checkbox overlay */}
+            {/* Checkbox */}
             <button
               onClick={(e) => toggleOne(schedule.id, e)}
               className="absolute top-3 right-3 z-10 h-5 w-5 flex items-center justify-center text-muted-foreground hover:text-primary transition-colors"
@@ -427,36 +438,48 @@ export default function SchedulesPage() {
             <CardHeader className="pb-3 flex flex-row items-start justify-between bg-muted/20 border-b pr-10">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  {schedule.type === "aptitude"
-                    ? <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200"><FlaskConical className="h-3 w-3" /> Aptitude</span>
-                    : <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200"><Users className="h-3 w-3" /> Interview</span>
-                  }
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
+                    <Users className="h-3 w-3" /> Interview Day
+                  </span>
                 </div>
                 <CardTitle className="text-lg">{schedule.name}</CardTitle>
                 <div className="flex items-center text-sm text-muted-foreground mt-1 gap-4">
                   <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> {schedule.interviewDate}</span>
-                  <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {schedule.time}</span>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="pt-4">
-              <div className="space-y-3">
+              {/* Auto-included daily timeline */}
+              <div className="mb-4 space-y-1 text-xs border rounded-md bg-muted/20 px-3 py-2">
+                <div className="flex items-center justify-between text-muted-foreground">
+                  <span className="flex items-center gap-1.5"><BookOpen className="h-3 w-3 text-amber-500" /> Counselling</span>
+                  <span className="font-semibold text-foreground">{COUNSELLING_TIME}</span>
+                </div>
+                <div className="flex items-center justify-between text-muted-foreground">
+                  <span className="flex items-center gap-1.5"><FlaskConical className="h-3 w-3 text-indigo-500" /> Aptitude Test</span>
+                  <span className="font-semibold text-foreground">{TEST_TIME}</span>
+                </div>
+                <div className="flex items-center justify-between text-muted-foreground">
+                  <span className="flex items-center gap-1.5"><Users className="h-3 w-3 text-primary" /> Interview</span>
+                  <span className="font-semibold text-foreground">{schedule.time}</span>
+                </div>
+              </div>
+
+              <div className="space-y-2">
                 <div className="flex justify-between items-center text-sm">
                   <span className="text-muted-foreground flex items-center gap-2"><MapPin className="h-4 w-4" /> Venue</span>
-                  <span className="font-medium text-right">{schedule.venue}<br /><span className="text-xs text-muted-foreground">Room: {schedule.room || "N/A"}</span></span>
+                  <span className="font-medium text-right">{schedule.venue}<br />{schedule.room && <span className="text-xs text-muted-foreground">Room: {schedule.room}</span>}</span>
                 </div>
-                {schedule.type !== "aptitude" && (
-                  <div className="flex justify-between items-center text-sm">
-                    <span className="text-muted-foreground flex items-center gap-2"><Users className="h-4 w-4" /> Panel</span>
-                    <span className="font-medium">{schedule.panel || "Unassigned"}</span>
-                  </div>
-                )}
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-muted-foreground flex items-center gap-2"><Users className="h-4 w-4" /> Panel</span>
+                  <span className="font-medium">{schedule.panel || "Unassigned"}</span>
+                </div>
                 <div className="flex justify-between items-center text-sm">
                   <span className="text-muted-foreground flex items-center gap-2"><Users className="h-4 w-4" /> Applicants</span>
                   <span className="font-bold bg-primary/10 text-primary px-2 py-0.5 rounded-full">{schedule.applicantCount || 0}</span>
                 </div>
               </div>
-              <div className="mt-6 flex gap-2">
+              <div className="mt-5 flex gap-2">
                 <Button variant="outline" size="sm" className="w-full flex items-center gap-2" onClick={() => setAssignSchedule(schedule)}>
                   <UserPlus className="h-4 w-4" /> Assign Applicants
                 </Button>
@@ -472,16 +495,15 @@ export default function SchedulesPage() {
           </Card>
         ))}
 
-        {tabSchedules.length === 0 && (
+        {visibleSchedules.length === 0 && (
           <div className="col-span-full py-12 text-center border-2 border-dashed rounded-lg bg-muted/5">
-            {activeTab === "aptitude"
-              ? <FlaskConical className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" />
-              : <Calendar className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" />}
-            <h3 className="text-lg font-medium text-foreground">
-              No {activeTab === "aptitude" ? "aptitude test" : "interview"} schedules yet
-            </h3>
-            <p className="text-muted-foreground mt-1 mb-4">Create your first schedule batch.</p>
-            <Button onClick={openCreate}>Create Schedule</Button>
+            <Calendar className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" />
+            <h3 className="text-lg font-medium text-foreground">No interview schedules yet</h3>
+            <p className="text-muted-foreground mt-1 mb-4">Create a single day or a 14-day block to get started.</p>
+            <div className="flex justify-center gap-3">
+              <Button variant="outline" onClick={() => setShowBulk(true)}><CalendarRange className="h-4 w-4 mr-2" /> 14-Day Block</Button>
+              <Button onClick={() => setShowCreate(true)}><Plus className="h-4 w-4 mr-2" /> Single Day</Button>
+            </div>
           </div>
         )}
       </div>
@@ -500,46 +522,22 @@ export default function SchedulesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ── Create Schedule Dialog ── */}
+      {/* ── Single Day Create ── */}
       <Dialog open={showCreate} onOpenChange={setShowCreate}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>Create Schedule</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Plus className="h-5 w-5" /> Add Interview Day</DialogTitle></DialogHeader>
           <form onSubmit={handleCreate} className="space-y-4 pt-2">
             <div className="grid grid-cols-2 gap-4">
-              {/* Type selector */}
-              <div className="col-span-2 space-y-1.5">
-                <Label>Schedule Type *</Label>
-                <div className="flex gap-2">
-                  {([
-                    { value: "interview", label: "Interview", icon: <Users className="h-4 w-4" /> },
-                    { value: "aptitude",  label: "Aptitude Test", icon: <FlaskConical className="h-4 w-4" /> },
-                  ] as const).map(opt => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setForm(f => ({ ...f, type: opt.value }))}
-                      className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md border text-sm font-medium transition-all ${
-                        form.type === opt.value
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "bg-background text-muted-foreground border-input hover:text-foreground"
-                      }`}
-                    >
-                      {opt.icon} {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               <div className="col-span-2 space-y-1.5">
                 <Label>Schedule Name *</Label>
-                <Input placeholder={form.type === "aptitude" ? "e.g. Aptitude Test — Batch A" : "e.g. Interview Batch A — Morning"} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+                <Input placeholder="e.g. Interview Batch A — Morning" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
               </div>
               <div className="space-y-1.5">
-                <Label>{form.type === "aptitude" ? "Test Date *" : "Interview Date *"}</Label>
+                <Label>Interview Date *</Label>
                 <Input type="date" value={form.interviewDate} onChange={e => setForm(f => ({ ...f, interviewDate: e.target.value }))} />
               </div>
               <div className="space-y-1.5">
-                <Label>Time *</Label>
+                <Label>Interview Time *</Label>
                 <Input type="time" value={form.time} onChange={e => setForm(f => ({ ...f, time: e.target.value }))} />
               </div>
               <div className="col-span-2 space-y-1.5">
@@ -550,31 +548,91 @@ export default function SchedulesPage() {
                 <Label>Room (optional)</Label>
                 <Input placeholder="e.g. Room 1" value={form.room} onChange={e => setForm(f => ({ ...f, room: e.target.value }))} />
               </div>
-              {form.type === "interview" ? (
-                <div className="space-y-1.5">
-                  <Label>Panel</Label>
-                  <Select value={form.panel} onValueChange={v => setForm(f => ({ ...f, panel: v }))}>
-                    <SelectTrigger><SelectValue placeholder="Select panel" /></SelectTrigger>
-                    <SelectContent>{PANELS.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
-                  </Select>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <Label>Batch (optional)</Label>
-                  <Input placeholder="e.g. Batch 1" value={form.batch} onChange={e => setForm(f => ({ ...f, batch: e.target.value }))} />
-                </div>
-              )}
-              {form.type === "interview" && (
-                <div className="col-span-2 space-y-1.5">
-                  <Label>Batch (optional)</Label>
-                  <Input placeholder="e.g. Batch 1" value={form.batch} onChange={e => setForm(f => ({ ...f, batch: e.target.value }))} />
-                </div>
-              )}
+              <div className="space-y-1.5">
+                <Label>Panel</Label>
+                <Select value={form.panel} onValueChange={v => setForm(f => ({ ...f, panel: v }))}>
+                  <SelectTrigger><SelectValue placeholder="Select panel" /></SelectTrigger>
+                  <SelectContent>{PANELS.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="col-span-2 space-y-1.5">
+                <Label>Batch (optional)</Label>
+                <Input placeholder="e.g. Batch 1" value={form.batch} onChange={e => setForm(f => ({ ...f, batch: e.target.value }))} />
+              </div>
+            </div>
+            {/* Preview */}
+            <div className="rounded-md border bg-muted/20 px-3 py-2 text-xs space-y-1 text-muted-foreground">
+              <p className="font-semibold text-foreground mb-1">Auto-included on this day:</p>
+              <div className="flex justify-between"><span>Counselling</span><span>{COUNSELLING_TIME}</span></div>
+              <div className="flex justify-between"><span>Aptitude Test</span><span>{TEST_TIME}</span></div>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
               <Button type="submit" disabled={createSchedule.isPending}>
-                {createSchedule.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create Schedule"}
+                {createSchedule.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create Day"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── 14-Day Block Create ── */}
+      <Dialog open={showBulk} onOpenChange={setShowBulk}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><CalendarRange className="h-5 w-5" /> Create Interview Block</DialogTitle>
+            <p className="text-sm text-muted-foreground mt-1">
+              Creates consecutive interview days from a start date. Each day gets counselling (1:00 PM) and aptitude test (2:00 PM) automatically.
+            </p>
+          </DialogHeader>
+          <form onSubmit={handleBulkCreate} className="space-y-4 pt-2">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label>Start Date *</Label>
+                <Input type="date" value={bulkForm.startDate} onChange={e => setBulkForm(f => ({ ...f, startDate: e.target.value }))} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Number of Days *</Label>
+                <Input
+                  type="number" min={1} max={14} value={bulkForm.days}
+                  onChange={e => setBulkForm(f => ({ ...f, days: e.target.value }))}
+                  placeholder="14"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Interview Time *</Label>
+                <Input type="time" value={bulkForm.time} onChange={e => setBulkForm(f => ({ ...f, time: e.target.value }))} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Panel</Label>
+                <Select value={bulkForm.panel} onValueChange={v => setBulkForm(f => ({ ...f, panel: v }))}>
+                  <SelectTrigger><SelectValue placeholder="Select panel" /></SelectTrigger>
+                  <SelectContent>{PANELS.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="col-span-2 space-y-1.5">
+                <Label>Venue *</Label>
+                <Input placeholder="e.g. Main Hall" value={bulkForm.venue} onChange={e => setBulkForm(f => ({ ...f, venue: e.target.value }))} />
+              </div>
+              <div className="col-span-2 space-y-1.5">
+                <Label>Room (optional)</Label>
+                <Input placeholder="e.g. Room 1" value={bulkForm.room} onChange={e => setBulkForm(f => ({ ...f, room: e.target.value }))} />
+              </div>
+            </div>
+            {bulkForm.startDate && bulkForm.days && (
+              <div className="rounded-md border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+                <p className="font-semibold text-foreground mb-1">Preview:</p>
+                <p>Creates <strong>{Math.max(1, Math.min(14, parseInt(bulkForm.days) || 14))} interview days</strong> starting {new Date(bulkForm.startDate + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
+                <p className="mt-0.5">Each day: Counselling 1:00 PM → Aptitude 2:00 PM → Interview {bulkForm.time || "—"}</p>
+              </div>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowBulk(false)} disabled={bulkCreating}>Cancel</Button>
+              <Button type="submit" disabled={bulkCreating}>
+                {bulkCreating
+                  ? <><Loader2 className="h-4 w-4 animate-spin mr-1" /> Creating…</>
+                  : <><CalendarRange className="h-4 w-4 mr-1" /> Create {Math.max(1, Math.min(14, parseInt(bulkForm.days) || 14))} Days</>
+                }
               </Button>
             </DialogFooter>
           </form>

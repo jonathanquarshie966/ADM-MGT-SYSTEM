@@ -6,7 +6,16 @@ import { logAudit, actorName } from "../lib/audit";
 
 const router: IRouter = Router();
 
-const APTITUDE_KEYS: string[] = [];  // all values are now hardcoded; key kept for future use
+const APTITUDE_KEYS: string[] = [
+  "counselling_time",
+  "aptitude_reporting_time",
+  "aptitude_test_time",
+  "aptitude_test_venue",
+  "aptitude_test_instructions",
+  "interview_reporting_time",
+  "interview_venue",
+  "interview_instructions",
+];
 
 /** Returns "YYYY-MM-DD" for the day before the given ISO date string, or null.
  *  Uses pure local arithmetic to avoid UTC offset shifting the result. */
@@ -34,17 +43,25 @@ async function setSetting(key: string, value: string): Promise<void> {
     .onConflictDoUpdate({ target: settingsTable.key, set: { value } });
 }
 
+const DEFAULTS: Record<string, string> = {
+  counselling_time:        "1:00 PM",
+  aptitude_reporting_time: "2:00 PM",
+  aptitude_test_venue:     "College ICT Lab",
+  interview_venue:         "College of Nursing and Midwifery, Tanoso – Ahafo Region",
+  interview_reporting_time: "6:30 AM",
+};
+
 function buildResponse(obj: Record<string, string | null>) {
-  const interviewDate = obj["interview_date"];
+  const get = (k: string) => obj[k] ?? DEFAULTS[k] ?? null;
   return {
-    interviewDate,
-    aptitudeTestDate:        dayBefore(interviewDate),   // always interview − 1
-    aptitudeTestReportingTime: "2:00 PM",                // hardcoded
-    aptitudeTestTime:          obj["aptitude_test_time"],
-    aptitudeTestVenue:         obj["aptitude_test_venue"],
-    aptitudeTestInstructions:  obj["aptitude_test_instructions"],
-    interviewReportingTime:    obj["interview_reporting_time"],
-    interviewInstructions:     obj["interview_instructions"],
+    counsellingTime:           get("counselling_time"),
+    aptitudeReportingTime:     get("aptitude_reporting_time"),
+    aptitudeTestTime:          get("aptitude_test_time"),
+    aptitudeTestVenue:         get("aptitude_test_venue"),
+    aptitudeTestInstructions:  get("aptitude_test_instructions"),
+    interviewReportingTime:    get("interview_reporting_time"),
+    interviewVenue:            get("interview_venue"),
+    interviewInstructions:     get("interview_instructions"),
   };
 }
 
@@ -58,17 +75,20 @@ router.get("/settings/aptitude", requireAuth, async (req, res): Promise<void> =>
 // PUT /settings/aptitude — admin updates aptitude/interview settings
 router.put("/settings/aptitude", requireAuth, requireAdmin, async (req, res): Promise<void> => {
   const {
-    interviewDate,
+    counsellingTime,
+    aptitudeReportingTime,
     aptitudeTestTime, aptitudeTestVenue, aptitudeTestInstructions,
-    interviewReportingTime, interviewInstructions,
+    interviewReportingTime, interviewVenue, interviewInstructions,
   } = req.body as Record<string, string | undefined>;
 
   const map: Record<string, string | undefined> = {
-    "interview_date":            interviewDate,
+    "counselling_time":          counsellingTime,
+    "aptitude_reporting_time":   aptitudeReportingTime,
     "aptitude_test_time":        aptitudeTestTime,
     "aptitude_test_venue":       aptitudeTestVenue,
     "aptitude_test_instructions": aptitudeTestInstructions,
     "interview_reporting_time":  interviewReportingTime,
+    "interview_venue":           interviewVenue,
     "interview_instructions":    interviewInstructions,
   };
 

@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast"
 
 const ROLES = [
   { value: "admin",         label: "Admin" },
+  { value: "principal",     label: "Principal" },
   { value: "interviewer_a", label: "Panel A" },
   { value: "interviewer_b", label: "Panel B" },
   { value: "interviewer_c", label: "Panel C" },
@@ -27,6 +28,7 @@ const ROLES = [
 
 const ROLE_COLORS: Record<string, string> = {
   admin:         "bg-primary/10 text-primary border-primary/20",
+  principal:     "bg-rose-50 text-rose-700 border-rose-200",
   interviewer_a: "bg-blue-50 text-blue-700 border-blue-200",
   interviewer_b: "bg-purple-50 text-purple-700 border-purple-200",
   interviewer_c: "bg-amber-50 text-amber-700 border-amber-200",

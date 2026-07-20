@@ -7,7 +7,7 @@ export interface AuthUser {
   id: number;
   username: string;
   name: string;
-  role: "admin" | "interviewer_a" | "interviewer_b" | "interviewer_c" | "accommodation" | "applicant";
+  role: "admin" | "principal" | "interviewer_a" | "interviewer_b" | "interviewer_c" | "accommodation" | "applicant";
   email: string | null;
 }
 
@@ -49,7 +49,7 @@ export function requireRole(...roles: AuthUser["role"][]): (req: Request, res: R
   };
 }
 
-export const requireAdmin = requireRole("admin");
+export const requireAdmin = requireRole("admin", "principal");
 export const requireInterviewer = requireRole("interviewer_a", "interviewer_b", "interviewer_c");
 export const requireAdminOrInterviewer = requireRole("admin", "interviewer_a", "interviewer_b", "interviewer_c");
 export const requireAccommodation = requireRole("admin", "accommodation");

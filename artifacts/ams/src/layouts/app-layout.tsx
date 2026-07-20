@@ -9,7 +9,6 @@ import {
   FileSpreadsheet,
   Award,
   BarChart,
-  MessageSquare,
   History,
   LogOut,
   Building,
@@ -28,7 +27,6 @@ const ADMIN_LINKS = [
   { href: "/admin/scores",     label: "Interview Scores", icon: FileSpreadsheet },
   { href: "/admin/merit",      label: "Merit List",       icon: Award },
   { href: "/admin/reports",    label: "Reports",          icon: BarChart },
-  { href: "/admin/sms",        label: "Bulk SMS",         icon: MessageSquare },
   { href: "/admin/panel-assignment", label: "Panel Assignment",   icon: UsersRound },
   { href: "/admin/audit",           label: "Audit Log",          icon: History },
   { href: "/admin/accommodation",   label: "Accommodation",      icon: BedDouble },
@@ -77,7 +75,7 @@ export default function AppLayout({
 
   // Role-based guard
   if (requiredRole) {
-    const isAdmin         = user.role === "admin"
+    const isAdmin         = user.role === "admin" || user.role === "principal"
     const isInterviewer   = user.role.startsWith("interviewer")
     const isAccommodation = user.role === "accommodation"
 
@@ -101,7 +99,7 @@ export default function AppLayout({
   }
 
   const links =
-    user.role === "admin"
+    (user.role === "admin" || user.role === "principal")
       ? ADMIN_LINKS
       : user.role === "accommodation"
         ? ACCOMMODATION_LINKS
@@ -110,9 +108,11 @@ export default function AppLayout({
   const sectionLabel =
     user.role === "admin"
       ? "Administration"
-      : user.role === "accommodation"
-        ? "Accommodation"
-        : "Interviewer"
+      : user.role === "principal"
+        ? "Principal"
+        : user.role === "accommodation"
+          ? "Accommodation"
+          : "Interviewer"
 
   return (
     <div className="flex h-screen w-full bg-accent/30 overflow-hidden">

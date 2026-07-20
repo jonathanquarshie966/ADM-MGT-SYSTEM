@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const userRoleEnum = pgEnum("user_role", [
   "admin",
+  "principal",
   "interviewer_a",
   "interviewer_b",
   "interviewer_c",
