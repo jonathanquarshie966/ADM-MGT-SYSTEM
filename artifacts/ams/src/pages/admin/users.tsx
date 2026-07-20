@@ -75,7 +75,7 @@ export default function UsersPage() {
 
   // Edit (name / email only)
   const [editUser, setEditUser] = React.useState<PanelUser | null>(null)
-  const [editForm, setEditForm] = React.useState({ name: "" })
+  const [editForm, setEditForm] = React.useState({ name: "", role: "" })
 
   // Reset password (separate dialog)
   const [resetUser, setResetUser] = React.useState<PanelUser | null>(null)
@@ -140,6 +140,7 @@ export default function UsersPage() {
     if (!editUser) return
     const payload: Record<string, string> = {}
     if (editForm.name) payload.name = editForm.name
+    if (editForm.role && editForm.role !== editUser.role) payload.role = editForm.role
     if (Object.keys(payload).length === 0) {
       toast({ variant: "destructive", title: "No changes to save" }); return
     }
@@ -160,7 +161,7 @@ export default function UsersPage() {
 
   const openEdit = (u: PanelUser) => {
     setEditUser(u)
-    setEditForm({ name: u.name })
+    setEditForm({ name: u.name, role: u.role })
   }
 
   const openReset = (u: PanelUser) => {
@@ -439,9 +440,15 @@ export default function UsersPage() {
               <Label>Full Name</Label>
               <Input value={editForm.name} onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))} />
             </div>
+            <div className="space-y-1.5">
+              <Label>Role</Label>
+              <Select value={editForm.role} onValueChange={v => setEditForm(f => ({ ...f, role: v }))}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>{ROLES.map(r => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
             <div className="bg-muted/30 rounded-lg p-3 text-sm text-muted-foreground">
               <p><strong>Username:</strong> {editUser?.username}</p>
-              <p><strong>Role:</strong> {ROLES.find(r => r.value === editUser?.role)?.label}</p>
               <p className="text-xs mt-1">To change the password, use the <KeyRound className="inline h-3 w-3" /> Reset Password button.</p>
             </div>
             <DialogFooter>
