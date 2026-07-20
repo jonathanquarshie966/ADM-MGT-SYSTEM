@@ -117,19 +117,8 @@ router.patch("/schedules/:id", requireAuth, requireAdmin, async (req, res): Prom
   res.json({ ...schedule, applicantCount: Number(countResult?.count ?? 0), createdAt: schedule.createdAt.toISOString() });
 });
 
-router.delete("/schedules/:id", requireAuth, requireAdmin, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
-  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
-
-  const [schedule] = await db.delete(schedulesTable).where(eq(schedulesTable.id, id)).returning();
-  if (!schedule) { res.status(404).json({ error: "Schedule not found" }); return; }
-
-  await logAudit("DELETE_SCHEDULE", actorName(req.user), `Deleted schedule "${schedule.name}"`, "schedule", id);
-
-  res.json({ success: true, message: "Schedule deleted" });
-});
-
 // DELETE /schedules/assignments — clear all interview schedule assignments from applicants
+// MUST be defined before DELETE /schedules/:id so Express doesn't match "assignments" as an id
 router.delete("/schedules/assignments", requireAuth, requireAdmin, async (req, res): Promise<void> => {
   await db
     .update(applicantsTable)
@@ -144,6 +133,18 @@ router.delete("/schedules/assignments", requireAuth, requireAdmin, async (req, r
   );
 
   res.json({ success: true, message: "All interview assignments cleared" });
+});
+
+router.delete("/schedules/:id", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [schedule] = await db.delete(schedulesTable).where(eq(schedulesTable.id, id)).returning();
+  if (!schedule) { res.status(404).json({ error: "Schedule not found" }); return; }
+
+  await logAudit("DELETE_SCHEDULE", actorName(req.user), `Deleted schedule "${schedule.name}"`, "schedule", id);
+
+  res.json({ success: true, message: "Schedule deleted" });
 });
 
 router.post("/schedules/:id/assign", requireAuth, requireAdmin, async (req, res): Promise<void> => {
