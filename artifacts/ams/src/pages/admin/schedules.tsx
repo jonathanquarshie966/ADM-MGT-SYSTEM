@@ -238,13 +238,15 @@ function AssignDialog({ schedule, onClose }: { schedule: Schedule; onClose: () =
 
 // ── Panel slot inside a day row ───────────────────────────────────────────────
 function PanelSlot({
-  label, schedule, onAssign, onDelete, isDeleting,
+  label, schedule, onAssign, onDelete, isDeleting, selected, onToggle,
 }: {
   label: string
   schedule: Schedule | null
   onAssign: (s: Schedule) => void
   onDelete: (s: Schedule) => void
   isDeleting: boolean
+  selected: boolean
+  onToggle: (id: number) => void
 }) {
   const colour = label === "Panel A"
     ? { bg: "bg-blue-50", border: "border-blue-200", text: "text-blue-700", badge: "bg-blue-100 text-blue-700 border-blue-200" }
@@ -262,10 +264,17 @@ function PanelSlot({
   const count = schedule.applicantCount ?? 0
 
   return (
-    <div className={`p-4 ${colour.bg}`}>
-      {/* Panel badge + count */}
+    <div className={`p-4 ${colour.bg} ${selected ? "ring-2 ring-inset ring-primary" : ""}`}>
+      {/* Panel badge + checkbox + count */}
       <div className="flex items-center justify-between mb-3">
-        <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${colour.badge}`}>{label}</span>
+        <div className="flex items-center gap-2">
+          <button onClick={() => onToggle(schedule.id)} className="flex items-center justify-center text-muted-foreground hover:text-primary transition-colors">
+            {selected
+              ? <CheckSquare className="h-4 w-4 text-primary" />
+              : <Square className="h-4 w-4" />}
+          </button>
+          <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${colour.badge}`}>{label}</span>
+        </div>
         <span className={`text-2xl font-black ${colour.text}`}>{count} <span className="text-sm font-normal text-muted-foreground">applicants</span></span>
       </div>
 
@@ -329,6 +338,13 @@ export default function SchedulesPage() {
   const [bulkCreating, setBulkCreating] = React.useState(false)
 
   const [assignSchedule, setAssignSchedule] = React.useState<Schedule | null>(null)
+
+  // Multi-select
+  const [selected, setSelected] = React.useState<Set<number>>(new Set())
+  const [showBulkConfirm, setShowBulkConfirm] = React.useState(false)
+
+  const toggleOne = (id: number) =>
+    setSelected(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n })
 
   const createSchedule = useCreateSchedule({
     mutation: {
@@ -406,6 +422,18 @@ export default function SchedulesPage() {
   const handleDelete = (schedule: Schedule) => {
     if (!confirm(`Delete "${schedule.name}"? Assigned applicants will be unscheduled.`)) return
     deleteSchedule.mutate({ id: schedule.id })
+    setSelected(prev => { const n = new Set(prev); n.delete(schedule.id); return n })
+  }
+
+  const handleBulkDelete = async () => {
+    setShowBulkConfirm(false)
+    const ids = [...selected]
+    let deleted = 0
+    for (const id of ids) {
+      try { await deleteSchedule.mutateAsync({ id }); deleted++ } catch {}
+    }
+    setSelected(new Set())
+    toast({ title: `${deleted} schedule${deleted !== 1 ? "s" : ""} deleted` })
   }
 
   // Only interview-type schedules
@@ -442,6 +470,18 @@ export default function SchedulesPage() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          {visibleSchedules.length > 0 && (
+            <Button variant="outline" size="sm" className="flex items-center gap-1.5 text-xs h-8"
+              onClick={() => {
+                const allIds = visibleSchedules.map(s => s.id)
+                const allSelected = allIds.every(id => selected.has(id))
+                setSelected(allSelected ? new Set() : new Set(allIds))
+              }}>
+              {visibleSchedules.every(s => selected.has(s.id))
+                ? <><CheckSquare className="h-3.5 w-3.5 text-primary" /> Deselect All</>
+                : <><Square className="h-3.5 w-3.5" /> Select All</>}
+            </Button>
+          )}
           <Button variant="outline" className="flex items-center gap-2" onClick={() => setShowBulk(true)}>
             <CalendarRange className="h-4 w-4" /> Create 14-Day Block
           </Button>
@@ -450,6 +490,20 @@ export default function SchedulesPage() {
           </Button>
         </div>
       </div>
+
+      {/* Bulk action bar */}
+      {selected.size > 0 && (
+        <div className="bg-destructive/5 border border-destructive/20 rounded-lg px-4 py-2.5 flex items-center gap-3">
+          <span className="text-sm font-semibold text-destructive">{selected.size} slot{selected.size !== 1 ? "s" : ""} selected</span>
+          <Button size="sm" variant="destructive" className="h-7 text-xs flex items-center gap-1.5"
+            onClick={() => setShowBulkConfirm(true)} disabled={deleteSchedule.isPending}>
+            <Trash2 className="h-3.5 w-3.5" /> Delete Selected
+          </Button>
+          <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={() => setSelected(new Set())}>
+            Clear selection
+          </Button>
+        </div>
+      )}
 
       {/* Day groups */}
       <div className="space-y-4">
@@ -483,6 +537,8 @@ export default function SchedulesPage() {
                   onAssign={setAssignSchedule}
                   onDelete={handleDelete}
                   isDeleting={deleteSchedule.isPending}
+                  selected={!!panelA && selected.has(panelA.id)}
+                  onToggle={toggleOne}
                 />
                 <PanelSlot
                   label="Panel B"
@@ -490,6 +546,8 @@ export default function SchedulesPage() {
                   onAssign={setAssignSchedule}
                   onDelete={handleDelete}
                   isDeleting={deleteSchedule.isPending}
+                  selected={!!panelB && selected.has(panelB.id)}
+                  onToggle={toggleOne}
                 />
               </div>
             </div>
@@ -607,6 +665,26 @@ export default function SchedulesPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Bulk Delete Confirm ── */}
+      <Dialog open={showBulkConfirm} onOpenChange={setShowBulkConfirm}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-destructive flex items-center gap-2">
+              <Trash2 className="h-5 w-5" /> Delete {selected.size} Schedule{selected.size !== 1 ? "s" : ""}?
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            This will permanently delete {selected.size} schedule slot{selected.size !== 1 ? "s" : ""}. Applicants assigned to these slots will be unscheduled. This cannot be undone.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowBulkConfirm(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={handleBulkDelete} disabled={deleteSchedule.isPending}>
+              {deleteSchedule.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `Delete ${selected.size}`}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
