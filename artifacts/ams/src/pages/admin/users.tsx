@@ -75,7 +75,7 @@ export default function UsersPage() {
 
   // Edit (name / email only)
   const [editUser, setEditUser] = React.useState<PanelUser | null>(null)
-  const [editForm, setEditForm] = React.useState({ name: "", email: "" })
+  const [editForm, setEditForm] = React.useState({ name: "" })
 
   // Reset password (separate dialog)
   const [resetUser, setResetUser] = React.useState<PanelUser | null>(null)
@@ -139,8 +139,7 @@ export default function UsersPage() {
     e.preventDefault()
     if (!editUser) return
     const payload: Record<string, string> = {}
-    if (editForm.name)  payload.name  = editForm.name
-    if (editForm.email !== undefined) payload.email = editForm.email
+    if (editForm.name) payload.name = editForm.name
     if (Object.keys(payload).length === 0) {
       toast({ variant: "destructive", title: "No changes to save" }); return
     }
@@ -161,7 +160,7 @@ export default function UsersPage() {
 
   const openEdit = (u: PanelUser) => {
     setEditUser(u)
-    setEditForm({ name: u.name, email: u.email ?? "" })
+    setEditForm({ name: u.name })
   }
 
   const openReset = (u: PanelUser) => {
@@ -253,7 +252,6 @@ export default function UsersPage() {
               <TableHead className="w-12">#</TableHead>
               <TableHead>Name</TableHead>
               <TableHead>Username</TableHead>
-              <TableHead>Email</TableHead>
               <TableHead>Role</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
@@ -293,7 +291,6 @@ export default function UsersPage() {
                   </TableCell>
                   <TableCell className="font-medium">{u.name}</TableCell>
                   <TableCell className="font-mono text-sm text-muted-foreground">{u.username}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{u.email ?? <span className="italic text-muted-foreground/50">—</span>}</TableCell>
                   <TableCell>
                     <Badge variant="outline" className={`text-xs ${ROLE_COLORS[u.role] ?? ""}`}>
                       {ROLES.find(r => r.value === u.role)?.label ?? u.role}
@@ -388,10 +385,6 @@ export default function UsersPage() {
                 <Input placeholder="Full name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
               </div>
               <div className="space-y-1.5">
-                <Label>Email <span className="text-xs text-muted-foreground">(optional)</span></Label>
-                <Input type="email" placeholder="email@example.com" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
-              </div>
-              <div className="space-y-1.5">
                 <Label>Role *</Label>
                 <Select value={form.role} onValueChange={v => setForm(f => ({ ...f, role: v }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -445,10 +438,6 @@ export default function UsersPage() {
             <div className="space-y-1.5">
               <Label>Full Name</Label>
               <Input value={editForm.name} onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Email <span className="text-xs text-muted-foreground">(optional)</span></Label>
-              <Input type="email" value={editForm.email} onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))} placeholder="email@example.com" />
             </div>
             <div className="bg-muted/30 rounded-lg p-3 text-sm text-muted-foreground">
               <p><strong>Username:</strong> {editUser?.username}</p>
