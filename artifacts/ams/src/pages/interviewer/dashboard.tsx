@@ -43,7 +43,7 @@ export default function InterviewerDashboard() {
               <Users className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-sm font-medium text-muted-foreground">Total Assigned</p>
+              <p className="text-sm font-medium text-muted-foreground">Today's Applicants</p>
               <p className="text-3xl font-bold">{totalAssigned}</p>
             </div>
           </CardContent>

@@ -16,8 +16,11 @@ export default function AssignedApplicantsPage() {
           <Users className="h-6 w-6" />
         </div>
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Assigned Applicants</h1>
-          <p className="text-muted-foreground mt-1">Review and score candidates assigned to your panel.</p>
+          <h1 className="text-3xl font-bold tracking-tight">Today's Applicants</h1>
+          <p className="text-muted-foreground mt-1">
+            Candidates scheduled for your panel today —{" "}
+            {new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}.
+          </p>
         </div>
       </div>
 

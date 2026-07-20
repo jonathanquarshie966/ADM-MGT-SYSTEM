@@ -47,7 +47,10 @@ router.get("/scores/my-applicants", requireAuth, requireInterviewer, async (req,
   const interviewer = req.user!;
   const myPanel = ROLE_TO_PANEL[interviewer.role];
 
-  // Only applicants assigned to THIS interviewer's panel
+  // Today's date in YYYY-MM-DD format (server local time)
+  const today = new Date().toISOString().slice(0, 10);
+
+  // Only applicants assigned to THIS interviewer's panel AND scheduled for today
   const applicants = await db
     .select({
       id: applicantsTable.id,
@@ -60,7 +63,10 @@ router.get("/scores/my-applicants", requireAuth, requireInterviewer, async (req,
       assignedPanel: applicantsTable.assignedPanel,
     })
     .from(applicantsTable)
-    .where(eq(applicantsTable.assignedPanel, myPanel));
+    .where(and(
+      eq(applicantsTable.assignedPanel, myPanel),
+      eq(applicantsTable.interviewDate, today),
+    ));
 
   // Find which ones this interviewer has already scored
   const scoredRows = await db
