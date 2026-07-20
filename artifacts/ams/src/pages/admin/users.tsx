@@ -21,6 +21,7 @@ import { useToast } from "@/hooks/use-toast"
 const ROLES = [
   { value: "admin",         label: "Admin" },
   { value: "principal",     label: "Principal" },
+  { value: "accommodation", label: "Accommodation" },
   { value: "interviewer_a", label: "Panel A" },
   { value: "interviewer_b", label: "Panel B" },
   { value: "interviewer_c", label: "Panel C" },
