@@ -22,6 +22,7 @@ import {
   EyeOff,
   Menu,
   X,
+  MessageSquare,
 } from "lucide-react"
 import { useLogout } from "@workspace/api-client-react/api"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
@@ -43,6 +44,7 @@ const ADMIN_LINKS = [
   { href: "/admin/audit",            label: "Audit Log",          icon: History },
   { href: "/admin/accommodation",    label: "Accommodation",      icon: BedDouble },
   { href: "/admin/settings",         label: "Schedule Settings",  icon: Settings },
+  { href: "/admin/sms",              label: "Bulk SMS",           icon: MessageSquare },
   { href: "/admin/users",            label: "User Accounts",      icon: UserCog },
 ]
 
