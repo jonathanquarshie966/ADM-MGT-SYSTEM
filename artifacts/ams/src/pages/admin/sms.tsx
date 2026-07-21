@@ -4,6 +4,7 @@ import {
   useSendBulkSms,
   useListSmsLogs,
   useListSchedules,
+  useListApplicants,
 } from "@workspace/api-client-react/api"
 import { useToast } from "@/hooks/use-toast"
 import { Button } from "@/components/ui/button"
@@ -15,7 +16,7 @@ import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
   MessageSquare, Send, Clock, RefreshCw, Users, FlaskConical,
-  Info, GraduationCap, CreditCard, BadgeCheck,
+  Info, GraduationCap, CreditCard, BadgeCheck, UserRound, Search,
 } from "lucide-react"
 
 // ── Placeholder tokens ────────────────────────────────────────────────────────
@@ -67,11 +68,12 @@ const STATUS_GROUPS = [
 
 type RecipientGroup =
   | "all"
-  | "qualified"        // Shortlisted + Verified + Temporary Admission
-  | "status"           // single status (+ optional programme)
+  | "qualified"
+  | "status"
   | "programme"
   | "interview_schedule"
   | "aptitude_schedule"
+  | "single"
 
 export default function SmsPage() {
   const { toast } = useToast()
@@ -101,6 +103,22 @@ export default function SmsPage() {
   const [statusProg, setStatusProg]         = React.useState("all")
   const [selectedScheduleId, setSelectedScheduleId] = React.useState("")
 
+  // Single-applicant picker state
+  const [singleSearch, setSingleSearch]     = React.useState("")
+  const [debouncedSingle, setDebouncedSingle] = React.useState("")
+  const [pickedApplicant, setPickedApplicant] = React.useState<{ id: number; name: string; phone: string | null } | null>(null)
+  const [showDropdown, setShowDropdown]     = React.useState(false)
+
+  React.useEffect(() => {
+    const t = setTimeout(() => setDebouncedSingle(singleSearch), 350)
+    return () => clearTimeout(t)
+  }, [singleSearch])
+
+  const { data: singleResults } = useListApplicants({
+    search: debouncedSingle || undefined,
+    limit: 8,
+  })
+
   const interviewSchedules = schedules?.filter(s => (s.type ?? "interview") === "interview") ?? []
   const aptitudeSchedules  = schedules?.filter(s => s.type === "aptitude") ?? []
 
@@ -127,6 +145,8 @@ export default function SmsPage() {
   // Build the filter object sent to the API
   const buildFilter = (): Record<string, unknown> => {
     switch (group) {
+      case "single":
+        return pickedApplicant ? { applicantIds: [pickedApplicant.id] } : {}
       case "qualified":
         return { qualified: true }
       case "status":
@@ -147,6 +167,7 @@ export default function SmsPage() {
   // Human-readable label for confirm dialog
   const recipientLabel = (): string => {
     switch (group) {
+      case "single":      return pickedApplicant ? pickedApplicant.name : "selected applicant"
       case "qualified":   return "all qualified/admitted applicants (Shortlisted, Verified & Temporary Admission)"
       case "status": {
         const prog = statusProg !== "all" ? ` — ${statusProg}` : ""
@@ -167,6 +188,9 @@ export default function SmsPage() {
 
   const handleSend = () => {
     if (!message.trim()) return
+    if (group === "single" && !pickedApplicant) {
+      toast({ variant: "destructive", title: "No applicant selected", description: "Search and pick an applicant first." }); return
+    }
     if ((group === "interview_schedule" || group === "aptitude_schedule") && !selectedScheduleId) {
       toast({ variant: "destructive", title: "Select a schedule", description: "Choose a schedule first." }); return
     }
@@ -177,6 +201,7 @@ export default function SmsPage() {
   const selectedSchedule = schedules?.find(s => s.id.toString() === selectedScheduleId)
 
   const RECIPIENT_GROUPS: { key: RecipientGroup; label: string; icon: React.ReactNode; highlight?: boolean }[] = [
+    { key: "single",              label: "Single Applicant",       icon: <UserRound className="h-3.5 w-3.5" /> },
     { key: "qualified",           label: "Qualified / Admitted",   icon: <GraduationCap className="h-3.5 w-3.5" />, highlight: true },
     { key: "status",              label: "By Status",              icon: <BadgeCheck className="h-3.5 w-3.5" /> },
     { key: "programme",           label: "By Programme",           icon: <Users className="h-3.5 w-3.5" /> },
@@ -300,6 +325,70 @@ export default function SmsPage() {
               </div>
 
               {/* Sub-filters per group */}
+              {group === "single" && (
+                <div className="space-y-2">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                    <Input
+                      className="pl-9 bg-background"
+                      placeholder="Search by name or MOH PIN…"
+                      value={singleSearch}
+                      onChange={e => { setSingleSearch(e.target.value); setShowDropdown(true); if (!e.target.value) setPickedApplicant(null) }}
+                      onFocus={() => setShowDropdown(true)}
+                    />
+                    {/* Dropdown results */}
+                    {showDropdown && debouncedSingle && (singleResults?.data?.length ?? 0) > 0 && !pickedApplicant && (
+                      <div className="absolute z-20 mt-1 w-full rounded-md border bg-background shadow-lg max-h-52 overflow-y-auto">
+                        {singleResults?.data?.map(a => (
+                          <button
+                            key={a.id}
+                            type="button"
+                            className="flex w-full items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted/60 transition-colors text-left"
+                            onMouseDown={e => e.preventDefault()}
+                            onClick={() => {
+                              setPickedApplicant({ id: a.id, name: `${a.surname}, ${a.firstName}`, phone: (a as any).phoneNumber ?? null })
+                              setSingleSearch(`${a.surname}, ${a.firstName}`)
+                              setShowDropdown(false)
+                            }}
+                          >
+                            <UserRound className="h-4 w-4 text-muted-foreground shrink-0" />
+                            <div>
+                              <p className="font-medium">{a.surname}, {a.firstName}</p>
+                              <p className="text-xs text-muted-foreground font-mono">{a.mohPin} · {a.programme}</p>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Selected applicant card */}
+                  {pickedApplicant && (
+                    <div className="flex items-center gap-3 rounded-lg border bg-muted/30 px-3 py-2.5">
+                      <div className="h-8 w-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 font-bold text-sm">
+                        {pickedApplicant.name.charAt(0)}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-sm truncate">{pickedApplicant.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {pickedApplicant.phone
+                            ? <span className="font-mono">{pickedApplicant.phone}</span>
+                            : <span className="text-destructive">No phone number on file</span>
+                          }
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="text-xs text-muted-foreground hover:text-destructive transition-colors shrink-0"
+                        onClick={() => { setPickedApplicant(null); setSingleSearch("") }}
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {group === "qualified" && (
                 <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2.5 text-sm text-emerald-800 flex items-start gap-2">
                   <GraduationCap className="h-4 w-4 mt-0.5 shrink-0" />
