@@ -42,6 +42,7 @@ function personalise(
     firstName: string;
     surname: string;
     mohPin: string;
+    programme: string;
     interviewDate: string | null;
     aptitudeDate: string | null;
   },
@@ -52,11 +53,14 @@ function personalise(
     .replace(/\{first_name\}/gi, applicant.firstName)
     .replace(/\{surname\}/gi, applicant.surname)
     .replace(/\{pin\}/gi, applicant.mohPin)
+    .replace(/\{programme\}/gi, applicant.programme)
     .replace(/\{interview_date\}/gi, applicant.interviewDate ?? "TBD")
     .replace(/\{aptitude_date\}/gi, applicant.aptitudeDate ?? "TBD")
-    // generic {date} resolves to whichever is set (prefer interview if both set)
     .replace(/\{date\}/gi, applicant.interviewDate ?? applicant.aptitudeDate ?? "TBD");
 }
+
+// Status values that count as "qualified / admitted"
+const QUALIFIED_STATUSES = ["Temporary Admission", "Verified", "Shortlisted"] as const;
 
 router.post("/sms/send", requireAuth, requireAdmin, async (req, res): Promise<void> => {
   const { message, filter } = req.body as {
@@ -65,9 +69,11 @@ router.post("/sms/send", requireAuth, requireAdmin, async (req, res): Promise<vo
       programme?: string;
       interviewDate?: string;
       interviewGroup?: string;
-      scheduleId?: number;       // interview schedule
-      aptitudeScheduleId?: number; // aptitude schedule
+      scheduleId?: number;
+      aptitudeScheduleId?: number;
       applicantIds?: number[];
+      status?: string;   // exact status value e.g. "Temporary Admission"
+      qualified?: boolean; // shorthand: Shortlisted | Verified | Temporary Admission
       all?: boolean;
     };
   };
@@ -84,6 +90,7 @@ router.post("/sms/send", requireAuth, requireAdmin, async (req, res): Promise<vo
     firstName: string;
     surname: string;
     mohPin: string;
+    programme: string;
     interviewDate: string | null;
     aptitudeDate: string | null;
   };
@@ -94,6 +101,7 @@ router.post("/sms/send", requireAuth, requireAdmin, async (req, res): Promise<vo
     firstName: applicantsTable.firstName,
     surname: applicantsTable.surname,
     mohPin: applicantsTable.mohPin,
+    programme: applicantsTable.programme,
     interviewDate: applicantsTable.interviewDate,
     aptitudeDate: applicantsTable.aptitudeDate,
   };
@@ -111,6 +119,16 @@ router.post("/sms/send", requireAuth, requireAdmin, async (req, res): Promise<vo
   } else if (filter?.aptitudeScheduleId) {
     applicants = await db.select(cols).from(applicantsTable)
       .where(eq(applicantsTable.aptitudeScheduleId, filter.aptitudeScheduleId));
+
+  } else if (filter?.qualified) {
+    applicants = await db.select(cols).from(applicantsTable)
+      .where(inArray(applicantsTable.status, [...QUALIFIED_STATUSES]));
+
+  } else if (filter?.status) {
+    const conditions: ReturnType<typeof eq>[] = [eq(applicantsTable.status, filter.status)];
+    if (filter.programme) conditions.push(eq(applicantsTable.programme, filter.programme));
+    applicants = await db.select(cols).from(applicantsTable)
+      .where(and(...conditions));
 
   } else {
     const conditions: ReturnType<typeof eq>[] = [];
@@ -165,33 +183,36 @@ router.post("/sms/preview", requireAuth, requireAdmin, async (req, res): Promise
       programme?: string;
       scheduleId?: number;
       aptitudeScheduleId?: number;
+      status?: string;
+      qualified?: boolean;
       all?: boolean;
     };
   };
 
-  let count = 0;
+  let rows: { id: number }[] = [];
 
   if (filter?.scheduleId) {
-    const rows = await db.select({ id: applicantsTable.id })
-      .from(applicantsTable)
+    rows = await db.select({ id: applicantsTable.id }).from(applicantsTable)
       .where(eq(applicantsTable.scheduleId, filter.scheduleId));
-    count = rows.length;
   } else if (filter?.aptitudeScheduleId) {
-    const rows = await db.select({ id: applicantsTable.id })
-      .from(applicantsTable)
+    rows = await db.select({ id: applicantsTable.id }).from(applicantsTable)
       .where(eq(applicantsTable.aptitudeScheduleId, filter.aptitudeScheduleId));
-    count = rows.length;
+  } else if (filter?.qualified) {
+    rows = await db.select({ id: applicantsTable.id }).from(applicantsTable)
+      .where(inArray(applicantsTable.status, [...QUALIFIED_STATUSES]));
+  } else if (filter?.status) {
+    const conditions: ReturnType<typeof eq>[] = [eq(applicantsTable.status, filter.status)];
+    if (filter.programme) conditions.push(eq(applicantsTable.programme, filter.programme));
+    rows = await db.select({ id: applicantsTable.id }).from(applicantsTable)
+      .where(and(...conditions));
   } else if (filter?.programme) {
-    const rows = await db.select({ id: applicantsTable.id })
-      .from(applicantsTable)
+    rows = await db.select({ id: applicantsTable.id }).from(applicantsTable)
       .where(eq(applicantsTable.programme, filter.programme));
-    count = rows.length;
   } else {
-    const rows = await db.select({ id: applicantsTable.id }).from(applicantsTable);
-    count = rows.length;
+    rows = await db.select({ id: applicantsTable.id }).from(applicantsTable);
   }
 
-  res.json({ count });
+  res.json({ count: rows.length });
 });
 
 router.get("/sms/logs", requireAuth, requireAdmin, async (req, res): Promise<void> => {

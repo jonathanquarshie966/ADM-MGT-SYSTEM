@@ -13,20 +13,65 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { MessageSquare, Send, Clock, RefreshCw, Users, FlaskConical, Info } from "lucide-react"
+import {
+  MessageSquare, Send, Clock, RefreshCw, Users, FlaskConical,
+  Info, GraduationCap, CreditCard, BadgeCheck,
+} from "lucide-react"
 
-// ── Placeholder chips shown as inline hints ───────────────────────────────────
+// ── Placeholder tokens ────────────────────────────────────────────────────────
 const PLACEHOLDERS = [
   { token: "{name}",           desc: "Full name" },
   { token: "{first_name}",     desc: "First name" },
   { token: "{surname}",        desc: "Surname" },
   { token: "{pin}",            desc: "MOH PIN" },
+  { token: "{programme}",      desc: "Programme" },
   { token: "{interview_date}", desc: "Interview date" },
   { token: "{aptitude_date}",  desc: "Aptitude test date" },
   { token: "{date}",           desc: "Interview date (fallback to aptitude)" },
 ]
 
-type RecipientGroup = "all" | "programme" | "interview_schedule" | "aptitude_schedule"
+// ── Quick message templates for admitted applicants ───────────────────────────
+const QUICK_MESSAGES = [
+  {
+    label: "Admission Congratulations",
+    icon: <GraduationCap className="h-3.5 w-3.5" />,
+    text: "Congratulations {first_name}! You have been granted Temporary Admission into the {programme} programme at CNM Tanoso. Please report to the school with the required documents.",
+  },
+  {
+    label: "Fees & Payment Notice",
+    icon: <CreditCard className="h-3.5 w-3.5" />,
+    text: "Dear {first_name}, this is a reminder to complete your school fees payment for the {programme} programme. Contact the finance office for payment details. MOH PIN: {pin}.",
+  },
+  {
+    label: "Reporting Date",
+    icon: <BadgeCheck className="h-3.5 w-3.5" />,
+    text: "Dear {first_name}, you are required to report to CNM Tanoso on [DATE] for registration and orientation for the {programme} programme. Bring your admission letter and relevant documents.",
+  },
+]
+
+const PROGRAMMES = [
+  "General Nursing",
+  "Midwifery",
+  "Community Health",
+  "Mental Health",
+]
+
+const STATUS_GROUPS = [
+  { value: "Temporary Admission", label: "Temporary Admission", color: "text-emerald-700" },
+  { value: "Shortlisted",         label: "Shortlisted",         color: "text-blue-700" },
+  { value: "Verified",            label: "Verified",            color: "text-violet-700" },
+  { value: "Invited for Interview", label: "Invited for Interview", color: "text-amber-700" },
+  { value: "Interview Completed", label: "Interview Completed", color: "text-sky-700" },
+  { value: "Not Selected",        label: "Not Selected",        color: "text-red-700" },
+]
+
+type RecipientGroup =
+  | "all"
+  | "qualified"        // Shortlisted + Verified + Temporary Admission
+  | "status"           // single status (+ optional programme)
+  | "programme"
+  | "interview_schedule"
+  | "aptitude_schedule"
 
 export default function SmsPage() {
   const { toast } = useToast()
@@ -49,16 +94,17 @@ export default function SmsPage() {
     },
   })
 
-  const [message, setMessage] = React.useState("")
-  const [group, setGroup] = React.useState<RecipientGroup>("all")
-  const [programme, setProgramme] = React.useState("all")
+  const [message, setMessage]               = React.useState("")
+  const [group, setGroup]                   = React.useState<RecipientGroup>("qualified")
+  const [programme, setProgramme]           = React.useState("all")
+  const [statusValue, setStatusValue]       = React.useState("Temporary Admission")
+  const [statusProg, setStatusProg]         = React.useState("all")
   const [selectedScheduleId, setSelectedScheduleId] = React.useState("")
 
-  // Derived lists
   const interviewSchedules = schedules?.filter(s => (s.type ?? "interview") === "interview") ?? []
   const aptitudeSchedules  = schedules?.filter(s => s.type === "aptitude") ?? []
 
-  // Insert a placeholder token at the cursor / end of textarea
+  // Insert a placeholder at cursor position
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
   const insertToken = (token: string) => {
     const el = textareaRef.current
@@ -78,60 +124,72 @@ export default function SmsPage() {
     if (tmpl) setMessage(tmpl.message)
   }
 
-  // Build the filter object for the API
-  const buildFilter = () => {
-    if (group === "programme" && programme !== "all") return { programme }
-    if (group === "interview_schedule" && selectedScheduleId)
-      return { scheduleId: Number(selectedScheduleId) }
-    if (group === "aptitude_schedule" && selectedScheduleId)
-      return { aptitudeScheduleId: Number(selectedScheduleId) }
-    return { all: true }
+  // Build the filter object sent to the API
+  const buildFilter = (): Record<string, unknown> => {
+    switch (group) {
+      case "qualified":
+        return { qualified: true }
+      case "status":
+        return statusProg !== "all"
+          ? { status: statusValue, programme: statusProg }
+          : { status: statusValue }
+      case "programme":
+        return programme !== "all" ? { programme } : { all: true }
+      case "interview_schedule":
+        return selectedScheduleId ? { scheduleId: Number(selectedScheduleId) } : { all: true }
+      case "aptitude_schedule":
+        return selectedScheduleId ? { aptitudeScheduleId: Number(selectedScheduleId) } : { all: true }
+      default:
+        return { all: true }
+    }
+  }
+
+  // Human-readable label for confirm dialog
+  const recipientLabel = (): string => {
+    switch (group) {
+      case "qualified":   return "all qualified/admitted applicants (Shortlisted, Verified & Temporary Admission)"
+      case "status": {
+        const prog = statusProg !== "all" ? ` — ${statusProg}` : ""
+        return `all "${statusValue}"${prog} applicants`
+      }
+      case "programme":   return programme !== "all" ? `all ${programme} applicants` : "all applicants"
+      case "interview_schedule": {
+        const s = schedules?.find(x => x.id.toString() === selectedScheduleId)
+        return s ? `applicants in schedule "${s.name}"` : "selected schedule"
+      }
+      case "aptitude_schedule": {
+        const s = schedules?.find(x => x.id.toString() === selectedScheduleId)
+        return s ? `applicants in aptitude schedule "${s.name}"` : "selected schedule"
+      }
+      default: return "all applicants"
+    }
+  }
+
+  const handleSend = () => {
+    if (!message.trim()) return
+    if ((group === "interview_schedule" || group === "aptitude_schedule") && !selectedScheduleId) {
+      toast({ variant: "destructive", title: "Select a schedule", description: "Choose a schedule first." }); return
+    }
+    if (!confirm(`Send this SMS to ${recipientLabel()}?`)) return
+    sendSms.mutate({ data: { message, filter: buildFilter() } })
   }
 
   const selectedSchedule = schedules?.find(s => s.id.toString() === selectedScheduleId)
 
-  const handleSend = () => {
-    if (!message.trim()) return
-    if (group === "interview_schedule" && !selectedScheduleId) {
-      toast({ variant: "destructive", title: "Select a schedule", description: "Choose an interview schedule first." }); return
-    }
-    if (group === "aptitude_schedule" && !selectedScheduleId) {
-      toast({ variant: "destructive", title: "Select a schedule", description: "Choose an aptitude schedule first." }); return
-    }
-    const label = selectedSchedule
-      ? `applicants in "${selectedSchedule.name}"`
-      : group === "programme" && programme !== "all"
-        ? `${programme} applicants`
-        : "all applicants"
-    if (!confirm(`Send this SMS to ${label}?`)) return
-    sendSms.mutate({ data: { message, filter: buildFilter() } })
-  }
-
-  // Recipient count hint
-  const recipientHint = () => {
-    if (group === "interview_schedule" || group === "aptitude_schedule") {
-      if (!selectedSchedule) return null
-      return (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted/30 border rounded-lg px-3 py-2">
-          <Users className="h-4 w-4 shrink-0" />
-          <span>
-            <strong>{selectedSchedule.applicantCount ?? 0}</strong> applicant
-            {selectedSchedule.applicantCount !== 1 ? "s" : ""} assigned to this schedule ·{" "}
-            <span className="text-xs font-mono">{selectedSchedule.interviewDate}</span>
-          </span>
-        </div>
-      )
-    }
-    return null
-  }
+  const RECIPIENT_GROUPS: { key: RecipientGroup; label: string; icon: React.ReactNode; highlight?: boolean }[] = [
+    { key: "qualified",           label: "Qualified / Admitted",   icon: <GraduationCap className="h-3.5 w-3.5" />, highlight: true },
+    { key: "status",              label: "By Status",              icon: <BadgeCheck className="h-3.5 w-3.5" /> },
+    { key: "programme",           label: "By Programme",           icon: <Users className="h-3.5 w-3.5" /> },
+    { key: "interview_schedule",  label: "Interview Schedule",     icon: <Users className="h-3.5 w-3.5" /> },
+    { key: "aptitude_schedule",   label: "Aptitude Schedule",      icon: <FlaskConical className="h-3.5 w-3.5" /> },
+    { key: "all",                 label: "All Applicants",         icon: <Users className="h-3.5 w-3.5" /> },
+  ]
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Bulk SMS</h1>
-          <p className="text-muted-foreground mt-1">Send personalised messages with each applicant's specific date.</p>
-        </div>
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">Bulk SMS</h1>
+        <p className="text-muted-foreground mt-1">Send personalised messages to applicants by status, programme, or schedule.</p>
       </div>
 
       <div className="grid lg:grid-cols-2 gap-6">
@@ -145,19 +203,36 @@ export default function SmsPage() {
           </CardHeader>
           <CardContent className="pt-6 space-y-5">
 
-            {/* Template picker */}
+            {/* Quick message shortcuts for admitted applicants */}
             <div className="space-y-2">
-              <Label>Quick Templates</Label>
+              <Label className="flex items-center gap-1.5"><GraduationCap className="h-3.5 w-3.5 text-emerald-600" /> Quick Messages for Admitted Applicants</Label>
+              <div className="flex flex-col gap-1.5">
+                {QUICK_MESSAGES.map(qm => (
+                  <button
+                    key={qm.label}
+                    type="button"
+                    onClick={() => { setMessage(qm.text); setGroup("qualified") }}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg border text-sm text-left bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100 transition-colors"
+                  >
+                    {qm.icon}
+                    <span className="font-medium">{qm.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="border-t pt-4 space-y-2">
+              <Label>Or Load a Saved Template</Label>
               <Select onValueChange={handleTemplateSelect}>
                 <SelectTrigger className="bg-background">
-                  <SelectValue placeholder="Load a pre-written template…" />
+                  <SelectValue placeholder="Choose a saved template…" />
                 </SelectTrigger>
                 <SelectContent>
                   {templates?.map(t => (
                     <SelectItem key={t.id} value={t.id.toString()}>{t.name}</SelectItem>
                   ))}
                   {templates?.length === 0 && (
-                    <SelectItem value="none" disabled>No templates available</SelectItem>
+                    <SelectItem value="none" disabled>No templates saved yet</SelectItem>
                   )}
                 </SelectContent>
               </Select>
@@ -169,8 +244,8 @@ export default function SmsPage() {
               <div className="relative">
                 <textarea
                   ref={textareaRef}
-                  className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 min-h-[140px] resize-y"
-                  placeholder="Type your message… click a placeholder below to insert it."
+                  className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 min-h-[130px] resize-y"
+                  placeholder="Type your message… or click a quick message above."
                   value={message}
                   onChange={e => setMessage(e.target.value)}
                 />
@@ -200,24 +275,23 @@ export default function SmsPage() {
               </div>
             </div>
 
-            {/* Recipient group */}
+            {/* Recipient group selector */}
             <div className="space-y-3">
               <Label>Recipient Group</Label>
               <div className="grid grid-cols-2 gap-2">
-                {([
-                  { key: "all",                label: "All Applicants",        icon: <Users className="h-3.5 w-3.5" /> },
-                  { key: "programme",          label: "By Programme",          icon: <Users className="h-3.5 w-3.5" /> },
-                  { key: "interview_schedule", label: "Interview Schedule",    icon: <Users className="h-3.5 w-3.5" /> },
-                  { key: "aptitude_schedule",  label: "Aptitude Schedule",     icon: <FlaskConical className="h-3.5 w-3.5" /> },
-                ] as const).map(opt => (
+                {RECIPIENT_GROUPS.map(opt => (
                   <button
                     key={opt.key}
                     type="button"
                     onClick={() => { setGroup(opt.key); setSelectedScheduleId("") }}
                     className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-all text-left ${
                       group === opt.key
-                        ? "bg-primary text-primary-foreground border-primary"
-                        : "bg-background text-muted-foreground border-input hover:text-foreground"
+                        ? opt.highlight
+                          ? "bg-emerald-600 text-white border-emerald-600"
+                          : "bg-primary text-primary-foreground border-primary"
+                        : opt.highlight
+                          ? "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
+                          : "bg-background text-muted-foreground border-input hover:text-foreground"
                     }`}
                   >
                     {opt.icon} {opt.label}
@@ -225,16 +299,42 @@ export default function SmsPage() {
                 ))}
               </div>
 
-              {/* Secondary filter for group */}
+              {/* Sub-filters per group */}
+              {group === "qualified" && (
+                <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2.5 text-sm text-emerald-800 flex items-start gap-2">
+                  <GraduationCap className="h-4 w-4 mt-0.5 shrink-0" />
+                  <span>Sends to all applicants with status <strong>Shortlisted</strong>, <strong>Verified</strong>, or <strong>Temporary Admission</strong>.</span>
+                </div>
+              )}
+
+              {group === "status" && (
+                <div className="space-y-2">
+                  <Select value={statusValue} onValueChange={setStatusValue}>
+                    <SelectTrigger className="bg-background"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {STATUS_GROUPS.map(s => (
+                        <SelectItem key={s.value} value={s.value}>
+                          <span className={s.color}>{s.label}</span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={statusProg} onValueChange={setStatusProg}>
+                    <SelectTrigger className="bg-background"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Programmes</SelectItem>
+                      {PROGRAMMES.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
               {group === "programme" && (
                 <Select value={programme} onValueChange={setProgramme}>
                   <SelectTrigger className="bg-background"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Programmes</SelectItem>
-                    <SelectItem value="Registered General Nursing">Registered General Nursing</SelectItem>
-                    <SelectItem value="Registered Public Health Nursing">Registered Public Health Nursing</SelectItem>
-                    <SelectItem value="Registered Midwifery">Registered Midwifery</SelectItem>
-                    <SelectItem value="Registered Nurse Assistant Preventive">Registered Nurse Assistant Preventive</SelectItem>
+                    {PROGRAMMES.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
                   </SelectContent>
                 </Select>
               )}
@@ -246,21 +346,21 @@ export default function SmsPage() {
                       <SelectValue placeholder="Choose an interview schedule…" />
                     </SelectTrigger>
                     <SelectContent>
-                      {interviewSchedules.length === 0 && (
-                        <SelectItem value="" disabled>No interview schedules yet</SelectItem>
-                      )}
+                      {interviewSchedules.length === 0 && <SelectItem value="" disabled>No interview schedules yet</SelectItem>}
                       {interviewSchedules.map(s => (
                         <SelectItem key={s.id} value={s.id.toString()}>
-                          {s.name} · {s.interviewDate} {s.panel ? `· ${s.panel}` : ""}
+                          {s.name} · {s.interviewDate}{s.panel ? ` · ${s.panel}` : ""}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  {recipientHint()}
-                  <p className="text-xs text-muted-foreground">
-                    Use <span className="font-mono bg-muted px-1 rounded">{"{date}"}</span> or{" "}
-                    <span className="font-mono bg-muted px-1 rounded">{"{interview_date}"}</span> — each applicant gets their own date.
-                  </p>
+                  {selectedSchedule && (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted/30 border rounded-lg px-3 py-2">
+                      <Users className="h-4 w-4 shrink-0" />
+                      <span><strong>{selectedSchedule.applicantCount ?? 0}</strong> applicants assigned · <span className="font-mono text-xs">{selectedSchedule.interviewDate}</span></span>
+                    </div>
+                  )}
+                  <p className="text-xs text-muted-foreground">Use <span className="font-mono bg-muted px-1 rounded">{"{date}"}</span> — each applicant gets their own date.</p>
                 </div>
               )}
 
@@ -271,9 +371,7 @@ export default function SmsPage() {
                       <SelectValue placeholder="Choose an aptitude test schedule…" />
                     </SelectTrigger>
                     <SelectContent>
-                      {aptitudeSchedules.length === 0 && (
-                        <SelectItem value="" disabled>No aptitude schedules yet</SelectItem>
-                      )}
+                      {aptitudeSchedules.length === 0 && <SelectItem value="" disabled>No aptitude schedules yet</SelectItem>}
                       {aptitudeSchedules.map(s => (
                         <SelectItem key={s.id} value={s.id.toString()}>
                           {s.name} · {s.interviewDate}
@@ -281,11 +379,12 @@ export default function SmsPage() {
                       ))}
                     </SelectContent>
                   </Select>
-                  {recipientHint()}
-                  <p className="text-xs text-muted-foreground">
-                    Use <span className="font-mono bg-muted px-1 rounded">{"{date}"}</span> or{" "}
-                    <span className="font-mono bg-muted px-1 rounded">{"{aptitude_date}"}</span> — each applicant gets their own test date.
-                  </p>
+                  {selectedSchedule && (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted/30 border rounded-lg px-3 py-2">
+                      <Users className="h-4 w-4 shrink-0" />
+                      <span><strong>{selectedSchedule.applicantCount ?? 0}</strong> applicants assigned</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -296,7 +395,10 @@ export default function SmsPage() {
               onClick={handleSend}
               disabled={!message.trim() || sendSms.isPending}
             >
-              {sendSms.isPending ? "Sending…" : <><Send className="mr-2 h-4 w-4" /> Send Bulk SMS</>}
+              {sendSms.isPending
+                ? "Sending…"
+                : <><Send className="mr-2 h-4 w-4" /> Send Bulk SMS</>
+              }
             </Button>
           </CardContent>
         </Card>
@@ -312,7 +414,7 @@ export default function SmsPage() {
               <RefreshCw className="h-4 w-4" />
             </Button>
           </CardHeader>
-          <CardContent className="p-0 flex-1 overflow-auto max-h-[600px]">
+          <CardContent className="p-0 flex-1 overflow-auto max-h-[620px]">
             <Table>
               <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur z-10">
                 <TableRow>
@@ -339,7 +441,7 @@ export default function SmsPage() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {logs?.length === 0 && (
+                {(!logs || logs.length === 0) && (
                   <TableRow>
                     <TableCell colSpan={3} className="h-32 text-center text-muted-foreground">
                       No SMS logs yet.
