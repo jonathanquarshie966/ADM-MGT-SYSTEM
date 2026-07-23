@@ -13,6 +13,8 @@ import {
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
+type WaecRow = { course: string; subject: string; grade: string; indexNumber: string; examDate: string }
+
 type ParsedApplicant = {
   mohPin: string
   serialNumber: string
@@ -25,7 +27,25 @@ type ParsedApplicant = {
   email?: string
   region?: string
   district?: string
-  // parse metadata
+  // Academic
+  applicationType?: string
+  aggregateGrade?: number
+  waecResults?: string        // JSON string
+  // Personal
+  ghanaCard?: string
+  dateOfBirth?: string
+  birthPlace?: string
+  nationality?: string
+  languages?: string
+  medicalCondition?: string
+  // Contact
+  residentialAddress?: string
+  city?: string
+  digitalAddress?: string
+  // Guardian
+  guardianName?: string
+  guardianPhone?: string
+  // parse meta
   _raw: string
   _error?: string
 }
@@ -38,43 +58,106 @@ const mapProgramme = (raw: string): string => {
   if (up.includes("MENTAL HEALTH"))    return "Mental Health"
   if (up.includes("MIDWIFERY"))        return "Midwifery"
   if (up.includes("GENERAL NURSING") || up.includes("NURSING")) return "General Nursing"
-  return raw // pass through if unknown — will show as a warning
+  return raw
 }
 
-// ── Parser ───────────────────────────────────────────────────────────────────
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
-const between = (
-  lines: string[],
-  label: string,
-  nextLabels: string[],
-): string => {
+/** Return the value that immediately follows a label line. */
+const after = (lines: string[], label: string): string => {
   const idx = lines.findIndex(l => l.trim() === label)
   if (idx === -1) return ""
-  // Collect subsequent lines until we hit the next known label
+  for (let i = idx + 1; i < lines.length; i++) {
+    const v = lines[i].trim()
+    if (v) return v
+  }
+  return ""
+}
+
+/** Return all non-empty lines between a start label and any stop label. */
+const between = (lines: string[], startLabel: string, stopLabels: string[]): string => {
+  const idx = lines.findIndex(l => l.trim() === startLabel)
+  if (idx === -1) return ""
   const chunks: string[] = []
   for (let i = idx + 1; i < lines.length; i++) {
-    if (nextLabels.some(nl => lines[i].trim() === nl)) break
+    if (stopLabels.some(s => lines[i].trim() === s)) break
     const v = lines[i].trim()
     if (v) chunks.push(v)
   }
   return chunks.join(" ")
 }
 
+/** Parse the WAEC results table from the copied text. */
+const parseWaec = (lines: string[]): WaecRow[] => {
+  const headerIdx = lines.findIndex(l =>
+    l.includes("WAEC Course") || l.includes("Course / Type")
+  )
+  if (headerIdx === -1) return []
+
+  const rows: WaecRow[] = []
+  const stopKeywords = ["Personal Details", "Given Names", "Surname", "Ghana Card"]
+
+  for (let i = headerIdx + 1; i < lines.length; i++) {
+    const line = lines[i].trim()
+    if (!line) continue
+    if (stopKeywords.some(k => line === k)) break
+
+    // Tab-separated (most browsers) or multiple-space separated
+    const parts = line.split(/\t+/).map(s => s.trim())
+    if (parts.length >= 4) {
+      rows.push({
+        course:      parts[0] || "",
+        subject:     parts[1] || "",
+        grade:       parts[2] || "",
+        indexNumber: parts[3] || "",
+        examDate:    parts[4] || "",
+      })
+    }
+  }
+  return rows
+}
+
+// ── Parser ───────────────────────────────────────────────────────────────────
+
 const parsePortalText = (raw: string): ParsedApplicant => {
   const lines = raw.split(/\r?\n/)
 
-  const mohPin      = between(lines, "Application PIN",  ["Profile photo", "Program Details", "Program Type"])
-  const progRaw     = between(lines, "Program Name",     ["Academic Details", "Application Type"])
-  const programme   = progRaw ? mapProgramme(progRaw) : ""
-  const firstName   = between(lines, "Given Names",      ["Surname"])
-  const surname     = between(lines, "Surname",          ["Ghana Card"])
-  const otherNames  = ""  // portal doesn't split middle names
-  const genderRaw   = between(lines, "Gender",           ["Date of Birth"])
-  const gender      = genderRaw.toUpperCase().startsWith("F") ? "Female" : "Male"
-  const phoneNumber = between(lines, "Primary Phone",    ["Email Address"])
-  const email       = between(lines, "Email Address",    ["Parent/Guardian/Next of Kin", "Full Name"])
-  const region      = between(lines, "Region",           ["District"])
-  const district    = between(lines, "District",         ["Digital Address"])
+  const mohPin    = after(lines, "Application PIN")
+  const progRaw   = between(lines, "Program Name", ["Academic Details", "Application Type", "Aggregate Grade"])
+  const programme = progRaw ? mapProgramme(progRaw) : ""
+  const firstName = after(lines, "Given Names")
+  const surname   = after(lines, "Surname")
+  const genderRaw = after(lines, "Gender")
+  const gender: "Male" | "Female" = genderRaw.toUpperCase().startsWith("F") ? "Female" : "Male"
+
+  // Academic
+  const applicationType = after(lines, "Application Type")
+  const aggregateRaw    = after(lines, "Aggregate Grade")
+  const aggregateGrade  = aggregateRaw ? parseInt(aggregateRaw, 10) : undefined
+  const waecRows        = parseWaec(lines)
+  const waecResults     = waecRows.length ? JSON.stringify(waecRows) : undefined
+
+  // Personal
+  const ghanaCard       = after(lines, "Ghana Card")
+  const dateOfBirth     = after(lines, "Date of Birth")
+  const birthPlace      = after(lines, "Birth Place (Town/City)")
+  const nationality     = after(lines, "Nationality")
+  const languages       = after(lines, "Languages Spoken")
+  const medicalCondition = after(lines, "Medical Condition/Disability")
+
+  // Contact
+  const residentialAddress = between(lines, "Residential Address", ["City / Town", "City/Town", "Region"])
+  const city           = after(lines, "City / Town") || after(lines, "City/Town")
+  const region         = after(lines, "Region")
+  const district       = between(lines, "District", ["Digital Address"])
+  const digitalAddress = after(lines, "Digital Address")
+  const phoneNumber    = after(lines, "Primary Phone")
+  const email          = after(lines, "Email Address")
+
+  // Guardian
+  const guardianSection = lines.findIndex(l => l.trim() === "Parent/Guardian/Next of Kin")
+  const guardianName  = guardianSection !== -1 ? after(lines.slice(guardianSection), "Full Name") : ""
+  const guardianPhone = guardianSection !== -1 ? after(lines.slice(guardianSection), "Contact Number") : ""
 
   const missing: string[] = []
   if (!mohPin)    missing.push("Application PIN")
@@ -84,16 +167,29 @@ const parsePortalText = (raw: string): ParsedApplicant => {
 
   return {
     mohPin,
-    serialNumber: mohPin,   // use MOH PIN as serial number (both are unique identifiers)
+    serialNumber: mohPin,
     surname,
     firstName,
-    otherNames: otherNames || undefined,
     gender,
     programme,
-    phoneNumber: phoneNumber || undefined,
-    email: email || undefined,
-    region: region || undefined,
-    district: district || undefined,
+    phoneNumber:       phoneNumber       || undefined,
+    email:             email             || undefined,
+    region:            region            || undefined,
+    district:          district          || undefined,
+    applicationType:   applicationType   || undefined,
+    aggregateGrade:    isNaN(aggregateGrade as number) ? undefined : aggregateGrade,
+    waecResults,
+    ghanaCard:         ghanaCard         || undefined,
+    dateOfBirth:       dateOfBirth       || undefined,
+    birthPlace:        birthPlace        || undefined,
+    nationality:       nationality       || undefined,
+    languages:         languages         || undefined,
+    medicalCondition:  medicalCondition  || undefined,
+    residentialAddress: residentialAddress || undefined,
+    city:              city              || undefined,
+    digitalAddress:    digitalAddress    || undefined,
+    guardianName:      guardianName      || undefined,
+    guardianPhone:     guardianPhone     || undefined,
     _raw: raw,
     _error: missing.length ? `Missing: ${missing.join(", ")}` : undefined,
   }
@@ -105,11 +201,10 @@ export default function ImportApplicantsPage() {
   const { toast } = useToast()
   const importMutation = useImportApplicants()
 
-  const [pasteText, setPasteText]     = React.useState("")
-  const [queue, setQueue]             = React.useState<ParsedApplicant[]>([])
-  const [result, setResult]           = React.useState<{ imported: number; skipped: number; errors: string[] } | null>(null)
+  const [pasteText, setPasteText] = React.useState("")
+  const [queue, setQueue]         = React.useState<ParsedApplicant[]>([])
+  const [result, setResult]       = React.useState<{ imported: number; skipped: number; errors: string[] } | null>(null)
 
-  // Preview parsed result before adding to queue
   const preview = React.useMemo(() => {
     if (!pasteText.trim()) return null
     return parsePortalText(pasteText)
@@ -118,7 +213,7 @@ export default function ImportApplicantsPage() {
   const addToQueue = () => {
     if (!preview) return
     if (queue.some(q => q.mohPin === preview.mohPin)) {
-      toast({ variant: "destructive", title: "Already queued", description: `${preview.mohPin} is already in the import list.` })
+      toast({ variant: "destructive", title: "Already queued", description: `${preview.mohPin} is already in the list.` })
       return
     }
     setQueue(prev => [...prev, preview])
@@ -136,22 +231,14 @@ export default function ImportApplicantsPage() {
       return
     }
     importMutation.mutate(
-      {
-        data: {
-          applicants: valid.map(({ _raw, _error, ...rest }) => rest as any),
-        },
-      },
+      { data: { applicants: valid.map(({ _raw, _error, ...rest }) => rest as any) } },
       {
         onSuccess: (data) => {
           setResult(data)
-          // Remove successfully imported entries from queue
           setQueue(prev => prev.filter(a =>
-            data.errors?.some((e: string) => e.includes(a.mohPin))
+            (data.errors ?? []).some((e: string) => e.includes(a.mohPin))
           ))
-          toast({
-            title: "Import complete",
-            description: `${data.imported} imported, ${data.skipped} skipped.`,
-          })
+          toast({ title: "Import complete", description: `${data.imported} imported, ${data.skipped} skipped.` })
         },
         onError: () => {
           toast({ variant: "destructive", title: "Import failed", description: "Server error. Please try again." })
@@ -169,12 +256,16 @@ export default function ImportApplicantsPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Import Applicants</h1>
         <p className="text-muted-foreground text-sm mt-1">
-          Open each applicant's page on the MOH portal, select all the text (<kbd className="px-1 py-0.5 rounded border bg-muted text-xs font-mono">Ctrl+A</kbd> then <kbd className="px-1 py-0.5 rounded border bg-muted text-xs font-mono">Ctrl+C</kbd>), paste it below, and click <strong>Add to Queue</strong>. Repeat for each applicant, then click <strong>Import All</strong>.
+          Open each applicant's page on the MOH portal, press{" "}
+          <kbd className="px-1 py-0.5 rounded border bg-muted text-xs font-mono">Ctrl+A</kbd>{" "}
+          then{" "}
+          <kbd className="px-1 py-0.5 rounded border bg-muted text-xs font-mono">Ctrl+C</kbd>,
+          paste below and click <strong>Add to Queue</strong>. Repeat for each applicant, then <strong>Import All</strong>.
         </p>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        {/* Left — paste area */}
+        {/* Left — paste & preview */}
         <div className="space-y-4">
           <div className="rounded-lg border bg-card p-4 space-y-3">
             <div className="flex items-center gap-2 text-sm font-medium">
@@ -182,42 +273,77 @@ export default function ImportApplicantsPage() {
               Paste portal page text here
             </div>
             <Textarea
-              className="font-mono text-xs min-h-[260px] resize-y bg-background"
-              placeholder={"Paste the full page text from the MOH portal here…\n\nExample:\nApplication PIN\nMOH9TT7UFNS1\nProgram Name\nREGISTERED MIDWIFERY\nGiven Names\nFAUSTINA\nSurname\nABAGNA\n…"}
+              className="font-mono text-xs min-h-[240px] resize-y bg-background"
+              placeholder={"Paste the full page text from the MOH portal here…"}
               value={pasteText}
               onChange={e => setPasteText(e.target.value)}
             />
 
-            {/* Live preview */}
             {preview && (
-              <div className={`rounded-md border p-3 text-sm space-y-2 ${preview._error ? "border-destructive/40 bg-destructive/5" : "border-green-500/40 bg-green-500/5"}`}>
+              <div className={`rounded-md border p-3 text-sm space-y-3 ${preview._error ? "border-destructive/40 bg-destructive/5" : "border-green-500/40 bg-green-500/5"}`}>
                 {preview._error ? (
-                  <div className="flex items-center gap-2 text-destructive font-medium">
+                  <div className="flex items-center gap-2 text-destructive font-medium text-sm">
                     <AlertCircle className="h-4 w-4 shrink-0" /> {preview._error}
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 text-green-700 dark:text-green-400 font-medium">
+                  <div className="flex items-center gap-2 text-green-700 dark:text-green-400 font-medium text-sm">
                     <CheckCircle2 className="h-4 w-4 shrink-0" /> Parsed successfully
                   </div>
                 )}
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                  <span><span className="font-medium text-foreground">PIN:</span> {preview.mohPin || "—"}</span>
-                  <span><span className="font-medium text-foreground">Programme:</span> {preview.programme || "—"}</span>
-                  <span><span className="font-medium text-foreground">Surname:</span> {preview.surname || "—"}</span>
-                  <span><span className="font-medium text-foreground">First name:</span> {preview.firstName || "—"}</span>
-                  <span><span className="font-medium text-foreground">Gender:</span> {preview.gender}</span>
-                  <span><span className="font-medium text-foreground">Phone:</span> {preview.phoneNumber || "—"}</span>
-                  <span><span className="font-medium text-foreground">Email:</span> {preview.email || "—"}</span>
-                  <span><span className="font-medium text-foreground">Region:</span> {preview.region || "—"}</span>
+
+                {/* Personal */}
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Personal</p>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <span><b className="text-foreground">PIN:</b> {preview.mohPin || "—"}</span>
+                    <span><b className="text-foreground">Ghana Card:</b> {preview.ghanaCard || "—"}</span>
+                    <span><b className="text-foreground">Surname:</b> {preview.surname || "—"}</span>
+                    <span><b className="text-foreground">First Name:</b> {preview.firstName || "—"}</span>
+                    <span><b className="text-foreground">Gender:</b> {preview.gender}</span>
+                    <span><b className="text-foreground">DOB:</b> {preview.dateOfBirth || "—"}</span>
+                    <span><b className="text-foreground">Birth Place:</b> {preview.birthPlace || "—"}</span>
+                    <span><b className="text-foreground">Nationality:</b> {preview.nationality || "—"}</span>
+                    <span className="col-span-2"><b className="text-foreground">Languages:</b> {preview.languages || "—"}</span>
+                    <span className="col-span-2"><b className="text-foreground">Medical:</b> {preview.medicalCondition || "—"}</span>
+                  </div>
+                </div>
+
+                {/* Academic */}
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Academic</p>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <span><b className="text-foreground">Programme:</b> {preview.programme || "—"}</span>
+                    <span><b className="text-foreground">Type:</b> {preview.applicationType || "—"}</span>
+                    <span><b className="text-foreground">Aggregate:</b> {preview.aggregateGrade ?? "—"}</span>
+                    <span><b className="text-foreground">WAEC subjects:</b> {preview.waecResults ? JSON.parse(preview.waecResults).length : 0}</span>
+                  </div>
+                </div>
+
+                {/* Contact */}
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Contact & Location</p>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <span><b className="text-foreground">Phone:</b> {preview.phoneNumber || "—"}</span>
+                    <span><b className="text-foreground">Email:</b> {preview.email || "—"}</span>
+                    <span className="col-span-2"><b className="text-foreground">Address:</b> {preview.residentialAddress || "—"}, {preview.city || "—"}</span>
+                    <span><b className="text-foreground">Region:</b> {preview.region || "—"}</span>
+                    <span><b className="text-foreground">District:</b> {preview.district || "—"}</span>
+                    <span><b className="text-foreground">GPS:</b> {preview.digitalAddress || "—"}</span>
+                  </div>
+                </div>
+
+                {/* Guardian */}
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Guardian</p>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <span><b className="text-foreground">Name:</b> {preview.guardianName || "—"}</span>
+                    <span><b className="text-foreground">Phone:</b> {preview.guardianPhone || "—"}</span>
+                  </div>
                 </div>
               </div>
             )}
 
-            <Button
-              className="w-full"
-              disabled={!preview || !!preview._error}
-              onClick={addToQueue}
-            >
+            <Button className="w-full" disabled={!preview || !!preview._error} onClick={addToQueue}>
               Add to Queue ({queue.length} queued)
             </Button>
           </div>
@@ -229,7 +355,7 @@ export default function ImportApplicantsPage() {
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium">Import Queue</span>
               <div className="flex items-center gap-2">
-                {validCount > 0   && <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">{validCount} ready</Badge>}
+                {validCount   > 0 && <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">{validCount} ready</Badge>}
                 {invalidCount > 0 && <Badge variant="destructive">{invalidCount} error</Badge>}
               </div>
             </div>
@@ -240,13 +366,14 @@ export default function ImportApplicantsPage() {
                 <p className="text-sm">No applicants queued yet</p>
               </div>
             ) : (
-              <div className="max-h-[320px] overflow-y-auto rounded-md border">
+              <div className="max-h-[360px] overflow-y-auto rounded-md border">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead className="text-xs">Name</TableHead>
                       <TableHead className="text-xs">PIN</TableHead>
                       <TableHead className="text-xs">Programme</TableHead>
+                      <TableHead className="text-xs">Agg.</TableHead>
                       <TableHead className="text-xs w-8"></TableHead>
                     </TableRow>
                   </TableHeader>
@@ -255,17 +382,13 @@ export default function ImportApplicantsPage() {
                       <TableRow key={a.mohPin} className={a._error ? "bg-destructive/5" : ""}>
                         <TableCell className="text-xs py-2">
                           {a.surname}, {a.firstName}
-                          {a._error && (
-                            <p className="text-destructive text-[10px]">{a._error}</p>
-                          )}
+                          {a._error && <p className="text-destructive text-[10px]">{a._error}</p>}
                         </TableCell>
                         <TableCell className="text-xs font-mono py-2">{a.mohPin}</TableCell>
                         <TableCell className="text-xs py-2">{a.programme}</TableCell>
+                        <TableCell className="text-xs py-2">{a.aggregateGrade ?? "—"}</TableCell>
                         <TableCell className="py-2">
-                          <button
-                            onClick={() => removeFromQueue(a.mohPin)}
-                            className="text-muted-foreground hover:text-destructive transition-colors"
-                          >
+                          <button onClick={() => removeFromQueue(a.mohPin)} className="text-muted-foreground hover:text-destructive transition-colors">
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </TableCell>
@@ -276,20 +399,14 @@ export default function ImportApplicantsPage() {
               </div>
             )}
 
-            <Button
-              className="w-full"
-              disabled={validCount === 0 || importMutation.isPending}
-              onClick={handleImport}
-            >
-              {importMutation.isPending ? (
-                <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Importing…</>
-              ) : (
-                <><Upload className="h-4 w-4 mr-2" /> Import All ({validCount} applicants)</>
-              )}
+            <Button className="w-full" disabled={validCount === 0 || importMutation.isPending} onClick={handleImport}>
+              {importMutation.isPending
+                ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Importing…</>
+                : <><Upload className="h-4 w-4 mr-2" /> Import All ({validCount} applicants)</>
+              }
             </Button>
           </div>
 
-          {/* Result summary */}
           {result && (
             <div className="rounded-lg border bg-card p-4 space-y-2">
               <p className="text-sm font-medium">Last import result</p>
@@ -303,7 +420,7 @@ export default function ImportApplicantsPage() {
                   <p className="text-xs text-muted-foreground">Skipped (duplicates)</p>
                 </div>
               </div>
-              {result.errors?.length > 0 && (
+              {(result.errors ?? []).length > 0 && (
                 <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 space-y-1 max-h-40 overflow-y-auto">
                   {result.errors.map((e, i) => (
                     <p key={i} className="text-xs text-destructive">{e}</p>

@@ -171,6 +171,21 @@ router.post("/applicants", requireAuth, requireAdmin, async (req, res): Promise<
     email?: string;
     region?: string;
     district?: string;
+    // Extended MOH fields
+    applicationType?: string;
+    aggregateGrade?: number;
+    waecResults?: string;
+    ghanaCard?: string;
+    dateOfBirth?: string;
+    birthPlace?: string;
+    nationality?: string;
+    languages?: string;
+    medicalCondition?: string;
+    residentialAddress?: string;
+    city?: string;
+    digitalAddress?: string;
+    guardianName?: string;
+    guardianPhone?: string;
   };
 
   if (!body.mohPin || !body.serialNumber || !body.surname || !body.firstName || !body.programme || !body.gender) {
@@ -227,6 +242,20 @@ router.post("/applicants/import", requireAuth, requireAdmin, async (req, res): P
       email: a.email || null,
       region: a.region || null,
       district: a.district || null,
+      applicationType: a.applicationType || null,
+      aggregateGrade: a.aggregateGrade ? Number(a.aggregateGrade) : null,
+      waecResults: a.waecResults || null,
+      ghanaCard: a.ghanaCard || null,
+      dateOfBirth: a.dateOfBirth || null,
+      birthPlace: a.birthPlace || null,
+      nationality: a.nationality || null,
+      languages: a.languages || null,
+      medicalCondition: a.medicalCondition || null,
+      residentialAddress: a.residentialAddress || null,
+      city: a.city || null,
+      digitalAddress: a.digitalAddress || null,
+      guardianName: a.guardianName || null,
+      guardianPhone: a.guardianPhone || null,
     });
     imported++;
   }

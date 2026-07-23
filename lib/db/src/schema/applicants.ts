@@ -28,6 +28,24 @@ export const applicantsTable = pgTable("applicants", {
   email: text("email"),
   region: text("region"),
   district: text("district"),
+  // Academic details
+  applicationType: text("application_type"),       // e.g. "WASSCE"
+  aggregateGrade: integer("aggregate_grade"),       // e.g. 19
+  waecResults: text("waec_results"),                // JSON array of {course,subject,grade,indexNumber,examDate}
+  // Personal details
+  ghanaCard: text("ghana_card"),
+  dateOfBirth: text("date_of_birth"),
+  birthPlace: text("birth_place"),
+  nationality: text("nationality"),
+  languages: text("languages"),
+  medicalCondition: text("medical_condition"),
+  // Contact / address
+  residentialAddress: text("residential_address"),
+  city: text("city"),
+  digitalAddress: text("digital_address"),
+  // Guardian
+  guardianName: text("guardian_name"),
+  guardianPhone: text("guardian_phone"),
   interviewDate: text("interview_date"),
   interviewGroup: text("interview_group"),
   scheduleId: integer("schedule_id"),         // interview schedule
