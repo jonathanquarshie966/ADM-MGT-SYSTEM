@@ -2,6 +2,7 @@ import * as React from "react"
 import { Search, Plus, FileSpreadsheet, Loader2, Trash2, CheckSquare, Square, RefreshCw } from "lucide-react"
 import {
   useListApplicants, useCreateApplicant, useImportApplicants, useDeleteApplicant,
+  useBulkUpdateApplicantStatus,
   getListApplicantsQueryKey,
 } from "@workspace/api-client-react/api"
 import { Link } from "wouter"
@@ -97,28 +98,21 @@ export default function ApplicantsPage() {
     },
   })
 
-  const [bulkStatusPending, setBulkStatusPending] = React.useState(false)
+  const bulkStatusMutation = useBulkUpdateApplicantStatus({
+    mutation: {
+      onSuccess: (r) => {
+        queryClient.invalidateQueries({ queryKey: getListApplicantsQueryKey() })
+        setSelected(new Set())
+        setBulkStatus("")
+        toast({ title: `${r.updated} applicant${r.updated !== 1 ? "s" : ""} updated to "${r.status}"` })
+      },
+      onError: () => toast({ variant: "destructive", title: "Failed to update statuses" }),
+    },
+  })
 
-  const handleBulkStatusApply = async () => {
+  const handleBulkStatusApply = () => {
     if (!bulkStatus || selected.size === 0) return
-    setBulkStatusPending(true)
-    try {
-      const res = await fetch("/api/applicants/bulk-status", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids: [...selected], status: bulkStatus }),
-      })
-      if (!res.ok) throw new Error()
-      const r = await res.json()
-      queryClient.invalidateQueries({ queryKey: getListApplicantsQueryKey() })
-      setSelected(new Set())
-      setBulkStatus("")
-      toast({ title: `${r.updated} applicant${r.updated !== 1 ? "s" : ""} updated to "${r.status}"` })
-    } catch {
-      toast({ variant: "destructive", title: "Failed to update statuses" })
-    } finally {
-      setBulkStatusPending(false)
-    }
+    bulkStatusMutation.mutate({ data: { ids: [...selected], status: bulkStatus } })
   }
 
   const handleCreate = (e: React.FormEvent) => {
