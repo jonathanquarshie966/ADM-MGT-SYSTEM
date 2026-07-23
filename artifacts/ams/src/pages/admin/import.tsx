@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge"
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table"
+import { Switch } from "@/components/ui/switch"
+import { Label } from "@/components/ui/label"
 import {
   ClipboardPaste, Upload, Trash2, CheckCircle2, AlertCircle, Loader2,
 } from "lucide-react"
@@ -203,7 +205,8 @@ export default function ImportApplicantsPage() {
 
   const [pasteText, setPasteText] = React.useState("")
   const [queue, setQueue]         = React.useState<ParsedApplicant[]>([])
-  const [result, setResult]       = React.useState<{ imported: number; skipped: number; errors: string[] } | null>(null)
+  const [upsert, setUpsert]       = React.useState(false)
+  const [result, setResult]       = React.useState<{ imported: number; updated?: number; skipped: number; errors: string[] } | null>(null)
 
   const preview = React.useMemo(() => {
     if (!pasteText.trim()) return null
@@ -231,14 +234,17 @@ export default function ImportApplicantsPage() {
       return
     }
     importMutation.mutate(
-      { data: { applicants: valid.map(({ _raw, _error, ...rest }) => rest as any) } },
+      { data: { applicants: valid.map(({ _raw, _error, ...rest }) => rest as any), upsert } },
       {
         onSuccess: (data) => {
           setResult(data)
           setQueue(prev => prev.filter(a =>
             (data.errors ?? []).some((e: string) => e.includes(a.mohPin))
           ))
-          toast({ title: "Import complete", description: `${data.imported} imported, ${data.skipped} skipped.` })
+          const parts = [`${data.imported} imported`]
+          if (data.updated) parts.push(`${data.updated} updated`)
+          if (data.skipped)  parts.push(`${data.skipped} skipped`)
+          toast({ title: "Import complete", description: parts.join(", ") + "." })
         },
         onError: () => {
           toast({ variant: "destructive", title: "Import failed", description: "Server error. Please try again." })
@@ -399,10 +405,23 @@ export default function ImportApplicantsPage() {
               </div>
             )}
 
+            {/* Upsert toggle */}
+            <div className="flex items-center gap-3 rounded-lg border bg-muted/30 px-3 py-2.5">
+              <Switch id="upsert" checked={upsert} onCheckedChange={setUpsert} />
+              <div className="flex-1">
+                <Label htmlFor="upsert" className="text-sm font-medium cursor-pointer">Update existing records</Label>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {upsert
+                    ? "Applicants already in the system will be updated with the new data."
+                    : "Applicants already in the system will be skipped (safe default)."}
+                </p>
+              </div>
+            </div>
+
             <Button className="w-full" disabled={validCount === 0 || importMutation.isPending} onClick={handleImport}>
               {importMutation.isPending
                 ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Importing…</>
-                : <><Upload className="h-4 w-4 mr-2" /> Import All ({validCount} applicants)</>
+                : <><Upload className="h-4 w-4 mr-2" /> {upsert ? "Import / Update" : "Import All"} ({validCount} applicants)</>
               }
             </Button>
           </div>
@@ -410,14 +429,20 @@ export default function ImportApplicantsPage() {
           {result && (
             <div className="rounded-lg border bg-card p-4 space-y-2">
               <p className="text-sm font-medium">Last import result</p>
-              <div className="grid grid-cols-2 gap-2 text-sm">
+              <div className={`grid gap-2 text-sm ${result.updated ? "grid-cols-3" : "grid-cols-2"}`}>
                 <div className="rounded-md bg-green-50 dark:bg-green-950 p-3 text-center">
                   <p className="text-2xl font-bold text-green-700 dark:text-green-300">{result.imported}</p>
                   <p className="text-xs text-muted-foreground">Imported</p>
                 </div>
+                {!!result.updated && (
+                  <div className="rounded-md bg-blue-50 dark:bg-blue-950 p-3 text-center">
+                    <p className="text-2xl font-bold text-blue-700 dark:text-blue-300">{result.updated}</p>
+                    <p className="text-xs text-muted-foreground">Updated</p>
+                  </div>
+                )}
                 <div className="rounded-md bg-muted p-3 text-center">
                   <p className="text-2xl font-bold">{result.skipped}</p>
-                  <p className="text-xs text-muted-foreground">Skipped (duplicates)</p>
+                  <p className="text-xs text-muted-foreground">Skipped</p>
                 </div>
               </div>
               {(result.errors ?? []).length > 0 && (

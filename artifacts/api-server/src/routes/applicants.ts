@@ -201,14 +201,15 @@ router.post("/applicants", requireAuth, requireAdmin, async (req, res): Promise<
 });
 
 router.post("/applicants/import", requireAuth, requireAdmin, async (req, res): Promise<void> => {
-  const { applicants } = req.body as { applicants: Array<Record<string, string>> };
+  const { applicants, upsert } = req.body as { applicants: Array<Record<string, string>>; upsert?: boolean };
   if (!Array.isArray(applicants) || applicants.length === 0) {
     res.status(400).json({ error: "No applicants provided" });
     return;
   }
 
   let imported = 0;
-  let skipped = 0;
+  let updated  = 0;
+  let skipped  = 0;
   const errors: string[] = [];
 
   for (const a of applicants) {
@@ -217,7 +218,7 @@ router.post("/applicants/import", requireAuth, requireAdmin, async (req, res): P
       skipped++;
       continue;
     }
-    // Check for duplicates
+    // Check for existing record
     const [existing] = await db
       .select({ id: applicantsTable.id })
       .from(applicantsTable)
@@ -225,8 +226,38 @@ router.post("/applicants/import", requireAuth, requireAdmin, async (req, res): P
       .limit(1);
 
     if (existing) {
-      skipped++;
-      errors.push(`Duplicate MOH PIN or Serial Number: ${a.mohPin}`);
+      if (!upsert) {
+        skipped++;
+        errors.push(`Duplicate MOH PIN or Serial Number: ${a.mohPin}`);
+        continue;
+      }
+      // Upsert mode — update all fields on the existing record
+      await db.update(applicantsTable).set({
+        surname:           a.surname,
+        firstName:         a.firstName,
+        otherNames:        a.otherNames        || null,
+        gender:            a.gender as "Male" | "Female",
+        programme:         a.programme,
+        phoneNumber:       a.phoneNumber       || null,
+        email:             a.email             || null,
+        region:            a.region            || null,
+        district:          a.district          || null,
+        applicationType:   a.applicationType   || null,
+        aggregateGrade:    a.aggregateGrade    ? Number(a.aggregateGrade) : null,
+        waecResults:       a.waecResults       || null,
+        ghanaCard:         a.ghanaCard         || null,
+        dateOfBirth:       a.dateOfBirth       || null,
+        birthPlace:        a.birthPlace        || null,
+        nationality:       a.nationality       || null,
+        languages:         a.languages         || null,
+        medicalCondition:  a.medicalCondition  || null,
+        residentialAddress: a.residentialAddress || null,
+        city:              a.city              || null,
+        digitalAddress:    a.digitalAddress    || null,
+        guardianName:      a.guardianName      || null,
+        guardianPhone:     a.guardianPhone     || null,
+      }).where(eq(applicantsTable.id, existing.id));
+      updated++;
       continue;
     }
 
@@ -260,9 +291,9 @@ router.post("/applicants/import", requireAuth, requireAdmin, async (req, res): P
     imported++;
   }
 
-  await logAudit("IMPORT_APPLICANTS", actorName(req.user), `Imported ${imported} applicants, skipped ${skipped}`, "applicant");
+  await logAudit("IMPORT_APPLICANTS", actorName(req.user), `Imported ${imported}, updated ${updated}, skipped ${skipped} applicants`, "applicant");
 
-  res.json({ imported, skipped, errors });
+  res.json({ imported, updated, skipped, errors });
 });
 
 router.get("/applicants/me", requireAuth, async (req, res): Promise<void> => {
